@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react'
 import { cn } from '../lib/cn'
 
-type ButtonVariant = 'primary' | 'subtle' | 'ghost' | 'text' | 'danger'
+type ButtonVariant = 'primary' | 'subtle' | 'ghost' | 'text' | 'danger' | 'dangerSolid'
 type ButtonSize = 'sm' | 'md' | 'lg'
 
 type ButtonProps = ComponentProps<'button'> & {
@@ -21,6 +21,8 @@ const variants: Record<ButtonVariant, string> = {
     'border border-transparent bg-transparent text-on-surface-variant hover:border-surface-high hover:bg-surface-container',
   text: 'border-0 bg-transparent text-primary hover:bg-primary/10',
   danger: 'border border-transparent bg-transparent text-error hover:bg-error-container',
+  dangerSolid:
+    'border border-transparent bg-error text-on-error shadow-ambient hover:-translate-y-0.5 hover:opacity-95 hover:shadow-lift disabled:translate-y-0',
 }
 
 const sizes: Record<ButtonSize, string> = {

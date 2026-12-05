@@ -25,6 +25,16 @@ export function HomeIcon({ className = 'h-5 w-5' }: IconProps) {
   )
 }
 
+export function CalendarIcon({ className = 'h-5 w-5' }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true" focusable="false">
+      <rect x="3" y="4.5" width="18" height="16.5" rx="2.5" />
+      <path d="M8 2.5v4M16 2.5v4M3 9.5h18" />
+      <path d="m9 15 2 2 4-4" />
+    </svg>
+  )
+}
+
 export function MenuIcon({ className = 'h-5 w-5' }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className={className} aria-hidden="true" focusable="false">
@@ -78,6 +88,8 @@ export type SidebarItem = {
   icon: ReactNode
   current?: boolean
   badge?: number
+  badgeLabel?: string
+  onClick?: () => void
 }
 
 type SidebarProps = {
@@ -164,7 +176,13 @@ export function Sidebar({
             <a
               key={item.href}
               href={item.href}
-              onClick={onCloseMobile}
+              onClick={(event) => {
+                if (item.onClick) {
+                  event.preventDefault()
+                  item.onClick()
+                }
+                onCloseMobile()
+              }}
               aria-current={item.current ? 'page' : undefined}
               aria-label={compact ? item.label : undefined}
               title={compact ? item.label : undefined}
@@ -179,8 +197,8 @@ export function Sidebar({
               {!compact && typeof item.badge === 'number' && (
                 <span
                   className="ml-auto rounded-full bg-secondary px-2 py-0.5 text-[12px] font-bold leading-5 text-on-secondary"
-                  title={`${item.badge} quadras cadastradas`}
-                  aria-label={`${item.badge} quadras cadastradas`}
+                  title={item.badgeLabel ?? `${item.badge}`}
+                  aria-label={item.badgeLabel ?? `${item.badge}`}
                 >
                   {item.badge}
                 </span>

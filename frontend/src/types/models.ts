@@ -63,3 +63,78 @@ export type CourtDetail = {
   avaliacoes: unknown[]
   horarios: { hora: string; disponivel: boolean }[]
 }
+
+export type ReservationUserSummary = {
+  id: number
+  nome: string
+  nomeUsuario: string
+  perfil?: string
+}
+
+export type ReservationHistory = {
+  id: number
+  statusAnterior: string | null
+  statusNovo: string
+  observacao: string | null
+  criadoEm: string
+  usuarioResponsavel: ReservationUserSummary | null
+}
+
+export type ReservationTransaction = {
+  id: number
+  gatewayTxId: string
+  tipo: string
+  valor: string | number
+  status: string
+  criadoEm: string
+  usuarioResponsavel: ReservationUserSummary | null
+}
+
+export type ReservationNotification = {
+  id: number
+  titulo: string
+  mensagem: string
+  lida: boolean
+  criadoEm: string
+}
+
+export type Reservation = {
+  id: number
+  quadraId: number
+  praticanteId: number | null
+  inicio: string
+  fim: string
+  valorTotal: string | number
+  status: string
+  justificativa: string | null
+  criadoEm: string
+  quadra: {
+    id: number
+    nome: string
+    endereco: string
+    modoConfirmacao: string
+    proprietarioId: number
+  }
+  praticante: ReservationUserSummary | null
+  historicos: ReservationHistory[]
+  transacoes: ReservationTransaction[]
+  notificacoes: ReservationNotification[]
+}
+
+export type ReservationActionResponse = {
+  reserva: Reservation
+  mensagem: string
+  reembolso: {
+    aprovado: boolean
+    codigoReembolso: string
+    valorReembolsado: number
+    simulado: boolean
+    mensagem: string
+  } | null
+  notificacao: {
+    registrada: boolean
+    titulo: string
+    mensagem: string
+    envioExternoSimulado: boolean
+  } | null
+}

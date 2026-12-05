@@ -85,7 +85,13 @@ const usuariosDemo = [
   },
 ];
 
-const esportesDemo = ["Tênis", "Padel", "Futebol Society", "Basquete", "Vôlei de Praia"];
+const esportesDemo = [
+  "Tênis",
+  "Padel",
+  "Futebol Society",
+  "Basquete",
+  "Vôlei de Praia",
+];
 
 function dataRelativa(diasOffset: number, hora: number, minuto = 0): Date {
   const data = new Date();
@@ -101,19 +107,11 @@ const quadrasDemo = [
     bairro: "Centro",
     cidade: "São Paulo",
     precoHora: 100,
-    regrasUso: "Uso obrigatório de tênis adequado. Proibido consumo de alimentos na quadra.",
+    modoConfirmacao: "MANUAL",
+    regrasUso:
+      "Uso obrigatório de tênis adequado. Proibido consumo de alimentos na quadra.",
     esportes: ["Tênis", "Padel"],
     fotos: ["/courts/tennis-1.jpg", "/courts/padel-1.jpg"],
-  },
-  {
-    nome: "Arena Central — Quadra 2",
-    endereco: "Rua das Palmeiras, 120",
-    bairro: "Centro",
-    cidade: "São Paulo",
-    precoHora: 120,
-    regrasUso: "Chegue com 10 minutos de antecedência. Cancelamento gratuito até 24h antes.",
-    esportes: ["Tênis"],
-    fotos: ["/courts/tennis-2.jpg"],
   },
   {
     nome: "Quadra do Parque",
@@ -121,7 +119,9 @@ const quadrasDemo = [
     bairro: "Vila Mariana",
     cidade: "São Paulo",
     precoHora: 80,
-    regrasUso: "Chuteira society obrigatória. Não é permitido uso de travas de alumínio.",
+    modoConfirmacao: "MANUAL",
+    regrasUso:
+      "Chuteira society obrigatória. Não é permitido uso de travas de alumínio.",
     esportes: ["Futebol Society", "Basquete"],
     fotos: ["/courts/futsal-1.jpg", "/courts/basketball-1.jpg"],
   },
@@ -131,19 +131,11 @@ const quadrasDemo = [
     bairro: "Copacabana",
     cidade: "Rio de Janeiro",
     precoHora: 150,
-    regrasUso: "Raquete disponível para aluguel na recepção. Reserva mínima de 1 hora.",
+    modoConfirmacao: "MANUAL",
+    regrasUso:
+      "Raquete disponível para aluguel na recepção. Reserva mínima de 1 hora.",
     esportes: ["Padel"],
     fotos: ["/courts/padel-2.jpg", "/courts/padel-3.jpg"],
-  },
-  {
-    nome: "Arena Rio Norte",
-    endereco: "Rua dos Ipês, 88",
-    bairro: "Tijuca",
-    cidade: "Rio de Janeiro",
-    precoHora: 90,
-    regrasUso: "Eventos com mais de 10 pessoas precisam de agendamento prévio.",
-    esportes: ["Vôlei de Praia"],
-    fotos: ["/courts/volleyball-1.jpg"],
   },
   {
     nome: "Mineirão Sport Hall",
@@ -151,7 +143,9 @@ const quadrasDemo = [
     bairro: "Savassi",
     cidade: "Belo Horizonte",
     precoHora: 110,
-    regrasUso: "Uso de calçado de sola não marcante. Bebida apenas na área externa.",
+    modoConfirmacao: "AUTOMATICA",
+    regrasUso:
+      "Uso de calçado de sola não marcante. Bebida apenas na área externa.",
     esportes: ["Basquete", "Vôlei de Praia"],
     fotos: ["/courts/basketball-2.jpg"],
   },
@@ -161,7 +155,9 @@ const quadrasDemo = [
     bairro: "Batel",
     cidade: "Curitiba",
     precoHora: 70,
-    regrasUso: "Area descoberta; em caso de chuva a reserva pode ser remarcada.",
+    modoConfirmacao: "AUTOMATICA",
+    regrasUso:
+      "Área descoberta; em caso de chuva a reserva pode ser remarcada.",
     esportes: ["Vôlei de Praia"],
     fotos: ["/courts/volleyball-2.jpg"],
   },
@@ -171,6 +167,7 @@ const quadrasDemo = [
     bairro: "Moinhos de Vento",
     cidade: "Porto Alegre",
     precoHora: 130,
+    modoConfirmacao: "AUTOMATICA",
     regrasUso: "Aulas particulares apenas com professor credenciado.",
     esportes: ["Tênis"],
     fotos: ["/courts/tennis-3.jpg"],
@@ -196,10 +193,16 @@ async function main() {
     esportes.set(nome, esporte.id);
   }
 
-  const proprietario = await prisma.usuario.findUnique({
-    where: { nomeUsuario: "proprietario" },
-  });
-  if (!proprietario) throw new Error("Usuário proprietário do seed não encontrado");
+  const [proprietario, lucas, fernanda, rafael] = await Promise.all([
+    prisma.usuario.findUnique({ where: { nomeUsuario: "proprietario" } }),
+    prisma.usuario.findUnique({ where: { nomeUsuario: "praticante" } }),
+    prisma.usuario.findUnique({ where: { nomeUsuario: "fernanda_prat" } }),
+    prisma.usuario.findUnique({ where: { nomeUsuario: "rafael_prat" } }),
+  ]);
+
+  if (!proprietario || !lucas || !fernanda || !rafael) {
+    throw new Error("Usuários de demonstração não encontrados após upsert.");
+  }
 
   const geo = new GeolocalizacaoMock();
   const quadrasCriadas = new Map<string, number>();
@@ -223,7 +226,7 @@ async function main() {
           regrasUso: demo.regrasUso,
           funcionamento: { horario: "Segunda a domingo, 08:00 às 22:00" },
           politicaCancelamento: { prazoHoras: 24, reembolsoPercentual: 100 },
-          modoConfirmacao: "AUTOMATICA",
+          modoConfirmacao: demo.modoConfirmacao,
           status: "ATIVA",
           esportes: {
             create: demo.esportes.map((nome) => ({
@@ -238,7 +241,10 @@ async function main() {
       await prisma.foto.deleteMany({ where: { quadraId: quadra.id } });
       if (demo.fotos.length) {
         await prisma.foto.createMany({
-          data: demo.fotos.map((url) => ({ quadraId: quadra!.id, ...fotoDemo(url) })),
+          data: demo.fotos.map((url) => ({
+            quadraId: quadra!.id,
+            ...fotoDemo(url),
+          })),
         });
       }
       console.log(`Fotos atualizadas: ${demo.nome}`);
@@ -246,144 +252,209 @@ async function main() {
     quadrasCriadas.set(demo.nome, quadra.id);
   }
 
-  const amanha = new Date();
-  amanha.setDate(amanha.getDate() + 1);
-  const reservasDemo = [
-    { quadra: "Arena Central — Quadra 1", horaInicio: 9, horaFim: 11 },
-    { quadra: "Arena Central — Quadra 2", horaInicio: 9, horaFim: 10 },
-    { quadra: "Sunset Padel Club", horaInicio: 10, horaFim: 12 },
-  ];
-  for (const demo of reservasDemo) {
-    const quadraId = quadrasCriadas.get(demo.quadra);
-    if (!quadraId) continue;
-    const existe = await prisma.reserva.count({ where: { quadraId } });
-    if (existe) continue;
-    const inicio = new Date(amanha);
-    inicio.setHours(demo.horaInicio, 0, 0, 0);
-    const fim = new Date(amanha);
-    fim.setHours(demo.horaFim, 0, 0, 0);
-    await prisma.reserva.create({
-      data: { quadraId, inicio, fim, status: "CONFIRMADA" },
-    });
-    console.log(`Reserva criada: ${demo.quadra} (${demo.horaInicio}h–${demo.horaFim}h)`);
-  }
+  const reservasExistentes = await prisma.reserva.count({
+    where: { quadra: { proprietarioId: proprietario.id } },
+  });
 
-  const [lucas, fernanda, rafael] = await Promise.all([
-    prisma.usuario.findUnique({ where: { nomeUsuario: "praticante" } }),
-    prisma.usuario.findUnique({ where: { nomeUsuario: "fernanda_prat" } }),
-    prisma.usuario.findUnique({ where: { nomeUsuario: "rafael_prat" } }),
-  ]);
-  if (!lucas || !fernanda || !rafael) {
-    throw new Error("Usuários praticantes do seed não encontrados.");
-  }
-
-  const reservasGestaoDemo = [
-    {
-      quadra: "Arena Central — Quadra 1",
-      praticanteId: lucas.id,
-      dia: 2,
-      horaInicio: 18,
-      horaFim: 19,
-      valorTotal: 100,
-      status: "AGUARDANDO_CONFIRMACAO",
-    },
-    {
-      quadra: "Arena Central — Quadra 2",
-      praticanteId: fernanda.id,
-      dia: 3,
-      horaInicio: 20,
-      horaFim: 21,
-      valorTotal: 120,
-      status: "CONFIRMADA",
-    },
-    {
-      quadra: "Sunset Padel Club",
-      praticanteId: rafael.id,
-      dia: 4,
-      horaInicio: 17,
-      horaFim: 18,
-      valorTotal: 150,
-      status: "AGUARDANDO_PAGAMENTO",
-    },
-    {
-      quadra: "Quadra do Parque",
-      praticanteId: fernanda.id,
-      dia: -2,
-      horaInicio: 16,
-      horaFim: 17,
-      valorTotal: 80,
-      status: "CANCELADA",
-    },
-  ];
-
-  for (const [index, demo] of reservasGestaoDemo.entries()) {
-    const quadraId = quadrasCriadas.get(demo.quadra);
-    if (!quadraId) continue;
-    const inicio = dataRelativa(demo.dia, demo.horaInicio);
-    const existe = await prisma.reserva.findFirst({
-      where: { quadraId, praticanteId: demo.praticanteId, inicio },
-    });
-    if (existe) continue;
-
-    await prisma.reserva.create({
-      data: {
-        quadraId,
-        praticanteId: demo.praticanteId,
-        inicio,
-        fim: dataRelativa(demo.dia, demo.horaFim),
-        valorTotal: demo.valorTotal,
-        status: demo.status,
-        ...(demo.status === "CANCELADA"
-          ? { justificativa: "Reserva cancelada para demonstração." }
-          : {}),
-        historicos: {
-          create: {
-            statusAnterior:
-              demo.status === "AGUARDANDO_PAGAMENTO" ? null : "AGUARDANDO_PAGAMENTO",
-            statusNovo: demo.status,
-            usuarioResponsavelId: demo.praticanteId,
-            observacao: "Reserva criada para demonstração.",
-          },
-        },
-        ...(demo.status !== "AGUARDANDO_PAGAMENTO"
-          ? {
-              transacoes: {
-                create: [
-                  {
-                    gatewayTxId: `PAY-SEED-${index + 1}`,
-                    tipo: "PAGAMENTO",
-                    valor: demo.valorTotal,
-                    status: "APROVADO",
-                    usuarioResponsavelId: demo.praticanteId,
-                  },
-                  ...(demo.status === "CANCELADA"
-                    ? [
-                        {
-                          gatewayTxId: `REF-SEED-${index + 1}`,
-                          tipo: "REEMBOLSO",
-                          valor: demo.valorTotal,
-                          status: "REEMBOLSADO",
-                          usuarioResponsavelId: demo.praticanteId,
-                        },
-                      ]
-                    : []),
-                ],
-              },
-            }
-          : {}),
-        ...(demo.status === "CANCELADA"
-          ? {
-              notificacoes: {
-                create: {
-                  usuarioId: demo.praticanteId,
-                  titulo: "Reserva cancelada",
-                  mensagem: "A reserva foi cancelada e o reembolso foi solicitado.",
-                },
-              },
-            }
-          : {}),
+  if (reservasExistentes === 0) {
+    const reservasDemo = [
+      // 4 reservas em AGUARDANDO_CONFIRMACAO (para testar Confirmar e Recusar com reembolso)
+      {
+        quadra: "Arena Central — Quadra 1",
+        praticanteId: lucas.id,
+        dia: 1,
+        horaInicio: 9,
+        horaFim: 11,
+        valorTotal: 200,
+        status: "AGUARDANDO_CONFIRMACAO",
+        observacao:
+          "Pagamento aprovado no gateway (quadra com confirmação manual).",
       },
-    });
+      {
+        quadra: "Arena Central — Quadra 1",
+        praticanteId: fernanda.id,
+        dia: 2,
+        horaInicio: 18,
+        horaFim: 19,
+        valorTotal: 100,
+        status: "AGUARDANDO_CONFIRMACAO",
+        observacao:
+          "Pagamento aprovado aguardando confirmação do proprietário.",
+      },
+      {
+        quadra: "Quadra do Parque",
+        praticanteId: rafael.id,
+        dia: 2,
+        horaInicio: 19,
+        horaFim: 20,
+        valorTotal: 80,
+        status: "AGUARDANDO_CONFIRMACAO",
+        observacao:
+          "Pagamento aprovado aguardando confirmação do proprietário.",
+      },
+      {
+        quadra: "Sunset Padel Club",
+        praticanteId: lucas.id,
+        dia: 3,
+        horaInicio: 10,
+        horaFim: 12,
+        valorTotal: 300,
+        status: "AGUARDANDO_CONFIRMACAO",
+        observacao:
+          "Pagamento aprovado aguardando confirmação do proprietário.",
+      },
+      // 2 reservas CONFIRMADAS (para testar Cancelar com reembolso e ocupação no catálogo PT.01)
+      {
+        quadra: "Mineirão Sport Hall",
+        praticanteId: fernanda.id,
+        dia: 1,
+        horaInicio: 10,
+        horaFim: 11,
+        valorTotal: 110,
+        status: "CONFIRMADA",
+        observacao: "Pagamento aprovado com confirmação automática.",
+      },
+      {
+        quadra: "Sunset Padel Club",
+        praticanteId: rafael.id,
+        dia: 4,
+        horaInicio: 17,
+        horaFim: 18,
+        valorTotal: 150,
+        status: "CONFIRMADA",
+        responsavelId: proprietario.id,
+        observacao: "Reserva confirmada pelo proprietário.",
+      },
+      // 1 reserva AGUARDANDO_PAGAMENTO (para testar Cancelar sem reembolso)
+      {
+        quadra: "Curitiba Beach Courts",
+        praticanteId: rafael.id,
+        dia: 5,
+        horaInicio: 15,
+        horaFim: 16,
+        valorTotal: 70,
+        status: "AGUARDANDO_PAGAMENTO",
+        observacao: "Horário bloqueado temporariamente aguardando pagamento.",
+      },
+      // 3 reservas somente leitura (RNG-4): CONCLUIDA, CANCELADA e RECUSADA
+      {
+        quadra: "Porto Alegre Tênis Center",
+        praticanteId: lucas.id,
+        dia: -3,
+        horaInicio: 18,
+        horaFim: 19,
+        valorTotal: 130,
+        status: "CONCLUIDA",
+        responsavelId: null as number | null,
+        observacao: "Data e horário da reserva transcorridos.",
+      },
+      {
+        quadra: "Quadra do Parque",
+        praticanteId: fernanda.id,
+        dia: -2,
+        horaInicio: 16,
+        horaFim: 17,
+        valorTotal: 80,
+        status: "CANCELADA",
+        responsavelId: proprietario.id,
+        justificativa: "Manutenção emergencial nos refletores da quadra.",
+        observacao: "Manutenção emergencial nos refletores da quadra.",
+      },
+      {
+        quadra: "Arena Central — Quadra 1",
+        praticanteId: rafael.id,
+        dia: -1,
+        horaInicio: 20,
+        horaFim: 21,
+        valorTotal: 100,
+        status: "RECUSADA",
+        responsavelId: proprietario.id,
+        justificativa: "Torneio interno agendado para este horário.",
+        observacao: "Torneio interno agendado para este horário.",
+      },
+    ];
+
+    for (const [index, demo] of reservasDemo.entries()) {
+      const quadraId = quadrasCriadas.get(demo.quadra);
+      if (!quadraId) continue;
+
+      const responsavelId =
+        "responsavelId" in demo ? demo.responsavelId : demo.praticanteId;
+      const temPagamento = demo.status !== "AGUARDANDO_PAGAMENTO";
+      const temReembolso =
+        demo.status === "CANCELADA" || demo.status === "RECUSADA";
+
+      await prisma.reserva.create({
+        data: {
+          quadraId,
+          praticanteId: demo.praticanteId,
+          inicio: dataRelativa(demo.dia, demo.horaInicio),
+          fim: dataRelativa(demo.dia, demo.horaFim),
+          valorTotal: demo.valorTotal,
+          status: demo.status,
+          ...(demo.justificativa ? { justificativa: demo.justificativa } : {}),
+          historicos: {
+            create: {
+              statusAnterior:
+                demo.status === "AGUARDANDO_PAGAMENTO"
+                  ? null
+                  : demo.status === "CONCLUIDA"
+                    ? "CONFIRMADA"
+                    : demo.status === "RECUSADA"
+                      ? "AGUARDANDO_CONFIRMACAO"
+                      : demo.status === "CANCELADA"
+                        ? "CONFIRMADA"
+                        : "AGUARDANDO_PAGAMENTO",
+              statusNovo: demo.status,
+              usuarioResponsavelId: responsavelId ?? null,
+              observacao: demo.observacao,
+            },
+          },
+          ...(temPagamento
+            ? {
+                transacoes: {
+                  create: [
+                    {
+                      gatewayTxId: `PAY-SEED-${String(index + 1).padStart(3, "0")}`,
+                      tipo: "PAGAMENTO",
+                      valor: demo.valorTotal,
+                      status: "APROVADO",
+                      usuarioResponsavelId: demo.praticanteId,
+                    },
+                    ...(temReembolso
+                      ? [
+                          {
+                            gatewayTxId: `REF-SEED-${String(index + 1).padStart(3, "0")}`,
+                            tipo: "REEMBOLSO",
+                            valor: demo.valorTotal,
+                            status: "REEMBOLSADO",
+                            usuarioResponsavelId: proprietario.id,
+                          },
+                        ]
+                      : []),
+                  ],
+                },
+              }
+            : {}),
+          ...(temReembolso
+            ? {
+                notificacoes: {
+                  create: {
+                    usuarioId: demo.praticanteId,
+                    titulo:
+                      demo.status === "RECUSADA"
+                        ? "Reserva recusada"
+                        : "Reserva cancelada pelo proprietário",
+                    mensagem: `Sua reserva na quadra ${demo.quadra} foi ${demo.status === "RECUSADA" ? "recusada" : "cancelada"}. Motivo: ${demo.justificativa} Reembolso integral de R$ ${demo.valorTotal.toFixed(2).replace(".", ",")} solicitado.`,
+                    lida: false,
+                  },
+                },
+              }
+            : {}),
+        },
+      });
+    }
+    console.log("10 reservas balanceadas criadas para demonstração.");
   }
 
   console.log("Seed de demonstração concluído.");

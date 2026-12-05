@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import type { UserSession } from '../lib/auth'
 import { request } from '../lib/api'
-import type { Court, CourtForm, Photo, Sport } from '../types/models'
+import type { Court, CourtForm, Photo, Reservation, Sport } from '../types/models'
 import { Button } from '../components/Button'
 import { Field } from '../components/Field'
 import { IconButton } from '../components/IconButton'
 import { Input } from '../components/Input'
 import { Select } from '../components/Select'
 import { Textarea } from '../components/Textarea'
-import { CourtIcon, MenuButton, Sidebar } from '../components/Sidebar'
+import { CalendarIcon, CourtIcon, MenuButton, Sidebar } from '../components/Sidebar'
 import { useSidebar } from '../hooks/useSidebar'
+import { OwnerReservations } from './OwnerReservations'
 
 const emptyForm: CourtForm = { nome: '', endereco: '', bairro: '', cidade: '', precoHora: '', regrasUso: '', sportIds: [], modoConfirmacao: 'AUTOMATICA', funcionamento: 'Segunda a domingo, 08:00 às 22:00', cancelamentoHoras: '24', cancelamentoPercentual: '100', fotos: [] }
 const statusName: Record<string, string> = { PENDENTE_APROVACAO: 'Pendente', ATIVA: 'Ativa', INATIVA: 'Inativa' }
@@ -33,8 +34,10 @@ type OwnerDashboardProps = {
 }
 
 export function OwnerDashboard({ user, onLogout }: OwnerDashboardProps) {
+  const [section, setSection] = useState<'quadras' | 'reservas'>('quadras')
   const [courts, setCourts] = useState<Court[]>([])
   const [sports, setSports] = useState<Sport[]>([])
+  const [pendingReservationsCount, setPendingReservationsCount] = useState(0)
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('TODOS')
   const [form, setForm] = useState<CourtForm>(emptyForm)
@@ -49,11 +52,12 @@ export function OwnerDashboard({ user, onLogout }: OwnerDashboardProps) {
     if (user.perfil !== 'PROPRIETARIO') return
     setLoading(true)
     try {
-      const [items, catalog] = await Promise.all([
+      const [items, catalog, pendingReservas] = await Promise.all([
         request<Court[]>(`/api/quadras?proprietarioId=${user.id}`),
         request<Sport[]>('/api/quadras/esportes'),
+        request<Reservation[]>(`/api/reservas?proprietarioId=${user.id}&status=AGUARDANDO_CONFIRMACAO`),
       ])
-      setCourts(items); setSports(catalog)
+      setCourts(items); setSports(catalog); setPendingReservationsCount(pendingReservas.length)
     } catch (error) { setNotice({ text: error instanceof Error ? error.message : 'Não foi possível carregar os dados', kind: 'error' }) }
     finally { setLoading(false) }
   }, [user])
@@ -113,7 +117,26 @@ export function OwnerDashboard({ user, onLogout }: OwnerDashboardProps) {
     <Sidebar
       user={user}
       subtitle="Painel do proprietário"
-      items={[{ label: 'Minhas quadras', href: '#conteudo', icon: <CourtIcon />, current: true, badge: courts.length }]}
+      items={[
+        {
+          label: 'Minhas quadras',
+          href: '#quadras',
+          icon: <CourtIcon />,
+          current: section === 'quadras',
+          badge: courts.length,
+          badgeLabel: `${courts.length} quadras cadastradas`,
+          onClick: () => setSection('quadras'),
+        },
+        {
+          label: 'Gestão de reservas',
+          href: '#reservas',
+          icon: <CalendarIcon />,
+          current: section === 'reservas',
+          badge: pendingReservationsCount,
+          badgeLabel: `${pendingReservationsCount} reservas aguardando confirmação`,
+          onClick: () => setSection('reservas'),
+        },
+      ]}
       collapsed={nav.collapsed}
       onToggleCollapsed={nav.toggleCollapsed}
       mobileOpen={nav.mobileOpen}
@@ -121,7 +144,10 @@ export function OwnerDashboard({ user, onLogout }: OwnerDashboardProps) {
       onLogout={onLogout}
     />
     <main className={`min-h-screen bg-surface transition-[margin] duration-200 ${nav.collapsed ? 'ml-[84px] w-[calc(100%-84px)]' : 'ml-[260px] w-[calc(100%-260px)]'} max-900:ml-0 max-900:w-full`} id="conteudo">
-      <header className="flex h-[72px] items-center gap-3 border-b border-surface-high bg-surface-lowest px-8 max-1050:px-6 max-760:h-16 max-760:px-4"><MenuButton onClick={nav.openMobile} /><div className="text-[13px] text-on-surface-variant max-500:text-[11px]">Painel <span className="px-2 text-outline-variant">/</span> <strong className="font-semibold text-tertiary">Minhas quadras</strong></div><div className="ml-auto flex items-center gap-4"><span className="flex items-center gap-2 text-[12px] font-medium text-on-surface-variant max-500:hidden"><i className="h-2 w-2 rounded-full bg-primary shadow-status-primary" /> API conectada</span></div></header>
+      <header className="flex h-[72px] items-center gap-3 border-b border-surface-high bg-surface-lowest px-8 max-1050:px-6 max-760:h-16 max-760:px-4"><MenuButton onClick={nav.openMobile} /><div className="text-[13px] text-on-surface-variant max-500:text-[11px]">Painel <span className="px-2 text-outline-variant">/</span> <strong className="font-semibold text-tertiary">{section === 'quadras' ? 'Minhas quadras' : 'Gestão de reservas'}</strong></div><div className="ml-auto flex items-center gap-4"><span className="flex items-center gap-2 text-[12px] font-medium text-on-surface-variant max-500:hidden"><i className="h-2 w-2 rounded-full bg-primary shadow-status-primary" /> API conectada</span></div></header>
+      {section === 'reservas' ? (
+        <OwnerReservations user={user} courts={courts} onPendingCountChange={setPendingReservationsCount} />
+      ) : (
       <div className="mx-auto max-w-container px-16 pb-16 pt-10 max-1050:px-6 max-1050:py-8 max-760:px-5 max-760:pb-12 max-760:pt-6">
         <div className="mb-8 flex items-end justify-between gap-6 max-760:items-start max-760:gap-4 max-500:block"><div><div className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-primary">Administração</div><h1 className="m-0 font-display text-headline-lg text-on-surface max-760:text-headline-lg-mobile">Minhas quadras</h1><p className="mt-2 text-body-md text-on-surface-variant max-760:max-w-[320px]">Cadastre e gerencie os espaços disponíveis para reserva.</p></div><Button onClick={startCreate} className="max-760:whitespace-nowrap max-760:px-4 max-500:mt-4"><span className="text-[20px] font-normal">＋</span> Nova quadra</Button></div>
           {notice && <div className={`mb-6 flex items-center gap-3 rounded-lg border px-4 py-3 text-[14px] font-medium shadow-ambient ${noticeKindClass[notice.kind]}`} role="status"><span className="font-bold">{notice.kind === 'success' ? '✓' : '!'}</span>{notice.text}<button className="ml-auto rounded-full p-1 text-[18px] leading-none text-inherit opacity-70 transition hover:opacity-100" onClick={() => setNotice(null)} aria-label="Fechar aviso">×</button></div>}
@@ -139,6 +165,7 @@ export function OwnerDashboard({ user, onLogout }: OwnerDashboardProps) {
         </section>
         {!sports.length && !loading && <p className="mx-1 my-4 text-[12px] text-on-surface-variant">O catálogo de esportes está vazio. Cadastre esportes no banco para vinculá-los às quadras.</p>}
       </div>
+      )}
     </main>
     {dialog && <div className="fixed inset-0 z-[5] flex items-center justify-center bg-inverse-surface/50 p-6 backdrop-blur-[2px] max-500:p-3" onMouseDown={(event) => { if (event.target === event.currentTarget) setDialog(false) }}><section className="flex max-h-[min(90vh,900px)] w-[min(680px,100%)] flex-col overflow-hidden rounded-xl bg-surface-lowest shadow-modal max-500:max-h-[94vh]" role="dialog" aria-modal="true" aria-labelledby="form-title"><header className="flex items-center justify-between border-b border-surface-high px-6 pb-4 pt-5 max-500:px-4"><div><div className="mb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-primary">Cadastro de espaço</div><h2 id="form-title" className="m-0 font-display text-headline-md text-on-surface">{editing ? 'Editar quadra' : 'Nova quadra'}</h2></div><IconButton label="Fechar" variant="plain" size="xs" onClick={() => setDialog(false)}>×</IconButton></header>
       <form className="flex min-h-0 flex-col" onSubmit={(event) => void save(event)}><div className="overflow-y-auto px-6 pb-3 pt-1 max-500:px-4">
