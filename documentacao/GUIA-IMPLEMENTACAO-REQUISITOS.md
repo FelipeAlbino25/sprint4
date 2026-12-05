@@ -12,7 +12,7 @@ Este repositório entrega um **mock funcional da aplicação** para demonstrar o
 
 - Repositório npm com workspaces; o comando de desenvolvimento na raiz inicia API e frontend juntos.
 - **Backend:** Node.js, TypeScript, Express 5, Prisma 7, SQLite via `@prisma/adapter-better-sqlite3`, `tsx` para desenvolvimento, Pino para logs.
-- **Frontend:** React 19, TypeScript, Vite 8; CSS próprio, sem framework visual.
+- **Frontend:** React 19, TypeScript, Vite 8 e Tailwind CSS 3 (via PostCSS), com utilitários no JSX e `tailwind.config.js` para tokens de tema (fontes, cores e breakpoints).
 - **Banco:** SQLite local (`backend/.env`, `DATABASE_URL="file:./dev.db"`). O arquivo do banco é local e ignorado pelo Git.
 - **Integração em desenvolvimento:** Vite encaminha `/api` para `http://localhost:3000`; frontend usa URLs relativas `/api/...`.
 - Dependências ficam no `package-lock.json` da raiz. Execute `npm install` na raiz após clonar.
@@ -29,7 +29,9 @@ backend/
   src/lib/prisma.ts          # cliente Prisma e adapter SQLite
 frontend/
   src/App.tsx                # tela atual do mock de gerenciamento
-  src/App.css, src/index.css # estilo
+  src/index.css              # diretivas Tailwind + base (fontes e reset)
+  tailwind.config.js         # tokens de tema e breakpoints
+  postcss.config.js          # Tailwind + autoprefixer
   vite.config.ts             # proxy local da API
 ```
 
