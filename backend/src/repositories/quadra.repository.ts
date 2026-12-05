@@ -32,4 +32,24 @@ export class QuadraRepository {
   listarEsportes() {
     return prisma.esporte.findMany({ orderBy: { nome: "asc" } });
   }
+  listarAtivas() {
+    return prisma.quadra.findMany({
+      where: { status: "ATIVA" },
+      include: { esportes: { include: { esporte: true } }, fotos: true },
+      orderBy: { nome: "asc" },
+    });
+  }
+  buscarAtiva(id: number) {
+    return prisma.quadra.findFirst({
+      where: { id, status: "ATIVA" },
+      include: {
+        esportes: { include: { esporte: true } },
+        fotos: true,
+        reservas: {
+          where: { status: { notIn: ["CANCELADA", "RECUSADA"] } },
+          orderBy: { inicio: "asc" },
+        },
+      },
+    });
+  }
 }

@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import { GeolocalizacaoMock } from "../external/geolocalizacao.js";
-import { QuadraService } from "../services/quadra.service.js";
+import { QuadraService, type FiltrosCatalogo } from "../services/quadra.service.js";
 const service = new QuadraService(
   undefined,
   undefined,
@@ -18,6 +18,27 @@ export class QuadraController {
   static async esportes(_req: Request, res: Response, next: NextFunction) {
     try {
       res.json(await service.listarEsportes());
+    } catch (e) {
+      next(e);
+    }
+  }
+  static async catalogo(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(
+        await service.listarCatalogo(req.query as unknown as FiltrosCatalogo),
+      );
+    } catch (e) {
+      next(e);
+    }
+  }
+  static async detalheCatalogo(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(
+        await service.detalharCatalogo(
+          Number(req.params.id),
+          typeof req.query.data === "string" ? req.query.data : undefined,
+        ),
+      );
     } catch (e) {
       next(e);
     }

@@ -1,4 +1,22 @@
+import { existsSync, statSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { prisma } from "../src/lib/prisma.js";
+import { GeolocalizacaoMock } from "../src/external/geolocalizacao.js";
+
+const publicDir = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../frontend/public",
+);
+
+function fotoDemo(url: string) {
+  const caminho = resolve(publicDir, `.${url}`);
+  return {
+    formato: "JPG",
+    tamanhoBytes: existsSync(caminho) ? statSync(caminho).size : 0,
+    url,
+  };
+}
 
 const usuariosDemo = [
   {
@@ -51,6 +69,91 @@ const usuariosDemo = [
   },
 ];
 
+const esportesDemo = ["Tênis", "Padel", "Futebol Society", "Basquete", "Vôlei de Praia"];
+
+const quadrasDemo = [
+  {
+    nome: "Arena Central — Quadra 1",
+    endereco: "Rua das Palmeiras, 120",
+    bairro: "Centro",
+    cidade: "São Paulo",
+    precoHora: 100,
+    regrasUso: "Uso obrigatório de tênis adequado. Proibido consumo de alimentos na quadra.",
+    esportes: ["Tênis", "Padel"],
+    fotos: ["/courts/tennis-1.jpg", "/courts/padel-1.jpg"],
+  },
+  {
+    nome: "Arena Central — Quadra 2",
+    endereco: "Rua das Palmeiras, 120",
+    bairro: "Centro",
+    cidade: "São Paulo",
+    precoHora: 120,
+    regrasUso: "Chegue com 10 minutos de antecedência. Cancelamento gratuito até 24h antes.",
+    esportes: ["Tênis"],
+    fotos: ["/courts/tennis-2.jpg"],
+  },
+  {
+    nome: "Quadra do Parque",
+    endereco: "Av. do Parque, 45",
+    bairro: "Vila Mariana",
+    cidade: "São Paulo",
+    precoHora: 80,
+    regrasUso: "Chuteira society obrigatória. Não é permitido uso de travas de alumínio.",
+    esportes: ["Futebol Society", "Basquete"],
+    fotos: ["/courts/futsal-1.jpg", "/courts/basketball-1.jpg"],
+  },
+  {
+    nome: "Sunset Padel Club",
+    endereco: "Rua à Beira-Mar, 300",
+    bairro: "Copacabana",
+    cidade: "Rio de Janeiro",
+    precoHora: 150,
+    regrasUso: "Raquete disponível para aluguel na recepção. Reserva mínima de 1 hora.",
+    esportes: ["Padel"],
+    fotos: ["/courts/padel-2.jpg", "/courts/padel-3.jpg"],
+  },
+  {
+    nome: "Arena Rio Norte",
+    endereco: "Rua dos Ipês, 88",
+    bairro: "Tijuca",
+    cidade: "Rio de Janeiro",
+    precoHora: 90,
+    regrasUso: "Eventos com mais de 10 pessoas precisam de agendamento prévio.",
+    esportes: ["Vôlei de Praia"],
+    fotos: ["/courts/volleyball-1.jpg"],
+  },
+  {
+    nome: "Mineirão Sport Hall",
+    endereco: "Rua Savassi, 210",
+    bairro: "Savassi",
+    cidade: "Belo Horizonte",
+    precoHora: 110,
+    regrasUso: "Uso de calçado de sola não marcante. Bebida apenas na área externa.",
+    esportes: ["Basquete", "Vôlei de Praia"],
+    fotos: ["/courts/basketball-2.jpg"],
+  },
+  {
+    nome: "Curitiba Beach Courts",
+    endereco: "Rua do Batel, 510",
+    bairro: "Batel",
+    cidade: "Curitiba",
+    precoHora: 70,
+    regrasUso: "Area descoberta; em caso de chuva a reserva pode ser remarcada.",
+    esportes: ["Vôlei de Praia"],
+    fotos: ["/courts/volleyball-2.jpg"],
+  },
+  {
+    nome: "Porto Alegre Tênis Center",
+    endereco: "Rua Moinhos, 77",
+    bairro: "Moinhos de Vento",
+    cidade: "Porto Alegre",
+    precoHora: 130,
+    regrasUso: "Aulas particulares apenas com professor credenciado.",
+    esportes: ["Tênis"],
+    fotos: ["/courts/tennis-3.jpg"],
+  },
+];
+
 async function main() {
   for (const usuario of usuariosDemo) {
     await prisma.usuario.upsert({
@@ -59,7 +162,90 @@ async function main() {
       create: usuario,
     });
   }
-  console.log("Seed de usuários de demonstração concluído.");
+
+  const esportes = new Map<string, number>();
+  for (const nome of esportesDemo) {
+    const esporte = await prisma.esporte.upsert({
+      where: { nome },
+      update: {},
+      create: { nome },
+    });
+    esportes.set(nome, esporte.id);
+  }
+
+  const proprietario = await prisma.usuario.findUnique({
+    where: { nomeUsuario: "proprietario" },
+  });
+  if (!proprietario) throw new Error("Usuário proprietário do seed não encontrado");
+
+  const geo = new GeolocalizacaoMock();
+  const quadrasCriadas = new Map<string, number>();
+
+  for (const demo of quadrasDemo) {
+    let quadra = await prisma.quadra.findFirst({
+      where: { nome: demo.nome, proprietarioId: proprietario.id },
+    });
+    if (!quadra) {
+      const coords = await geo.geocodificar(demo.endereco, demo.cidade);
+      quadra = await prisma.quadra.create({
+        data: {
+          proprietarioId: proprietario.id,
+          nome: demo.nome,
+          endereco: demo.endereco,
+          bairro: demo.bairro,
+          cidade: demo.cidade,
+          latitude: coords?.latitude,
+          longitude: coords?.longitude,
+          precoHora: demo.precoHora,
+          regrasUso: demo.regrasUso,
+          funcionamento: { horario: "Segunda a domingo, 08:00 às 22:00" },
+          politicaCancelamento: { prazoHoras: 24, reembolsoPercentual: 100 },
+          modoConfirmacao: "AUTOMATICA",
+          status: "ATIVA",
+          esportes: {
+            create: demo.esportes.map((nome) => ({
+              esporte: { connect: { id: esportes.get(nome)! } },
+            })),
+          },
+          fotos: { create: demo.fotos.map(fotoDemo) },
+        },
+      });
+      console.log(`Quadra criada: ${demo.nome}`);
+    } else {
+      await prisma.foto.deleteMany({ where: { quadraId: quadra.id } });
+      if (demo.fotos.length) {
+        await prisma.foto.createMany({
+          data: demo.fotos.map((url) => ({ quadraId: quadra!.id, ...fotoDemo(url) })),
+        });
+      }
+      console.log(`Fotos atualizadas: ${demo.nome}`);
+    }
+    quadrasCriadas.set(demo.nome, quadra.id);
+  }
+
+  const amanha = new Date();
+  amanha.setDate(amanha.getDate() + 1);
+  const reservasDemo = [
+    { quadra: "Arena Central — Quadra 1", horaInicio: 9, horaFim: 11 },
+    { quadra: "Arena Central — Quadra 2", horaInicio: 9, horaFim: 10 },
+    { quadra: "Sunset Padel Club", horaInicio: 10, horaFim: 12 },
+  ];
+  for (const demo of reservasDemo) {
+    const quadraId = quadrasCriadas.get(demo.quadra);
+    if (!quadraId) continue;
+    const existe = await prisma.reserva.count({ where: { quadraId } });
+    if (existe) continue;
+    const inicio = new Date(amanha);
+    inicio.setHours(demo.horaInicio, 0, 0, 0);
+    const fim = new Date(amanha);
+    fim.setHours(demo.horaFim, 0, 0, 0);
+    await prisma.reserva.create({
+      data: { quadraId, inicio, fim, status: "CONFIRMADA" },
+    });
+    console.log(`Reserva criada: ${demo.quadra} (${demo.horaInicio}h–${demo.horaFim}h)`);
+  }
+
+  console.log("Seed de demonstração concluído.");
 }
 
 main()
@@ -70,4 +256,3 @@ main()
   .finally(async () => {
     await prisma.$disconnect();
   });
-
