@@ -67,9 +67,32 @@ const usuariosDemo = [
     ativo: false,
     statusAprovacao: null,
   },
+  {
+    nomeUsuario: "fernanda_prat",
+    senha: "prat123",
+    nome: "Fernanda Costa",
+    perfil: "PRATICANTE",
+    ativo: true,
+    statusAprovacao: null,
+  },
+  {
+    nomeUsuario: "rafael_prat",
+    senha: "prat123",
+    nome: "Rafael Mendes",
+    perfil: "PRATICANTE",
+    ativo: true,
+    statusAprovacao: null,
+  },
 ];
 
 const esportesDemo = ["Tênis", "Padel", "Futebol Society", "Basquete", "Vôlei de Praia"];
+
+function dataRelativa(diasOffset: number, hora: number, minuto = 0): Date {
+  const data = new Date();
+  data.setDate(data.getDate() + diasOffset);
+  data.setHours(hora, minuto, 0, 0);
+  return data;
+}
 
 const quadrasDemo = [
   {
@@ -243,6 +266,124 @@ async function main() {
       data: { quadraId, inicio, fim, status: "CONFIRMADA" },
     });
     console.log(`Reserva criada: ${demo.quadra} (${demo.horaInicio}h–${demo.horaFim}h)`);
+  }
+
+  const [lucas, fernanda, rafael] = await Promise.all([
+    prisma.usuario.findUnique({ where: { nomeUsuario: "praticante" } }),
+    prisma.usuario.findUnique({ where: { nomeUsuario: "fernanda_prat" } }),
+    prisma.usuario.findUnique({ where: { nomeUsuario: "rafael_prat" } }),
+  ]);
+  if (!lucas || !fernanda || !rafael) {
+    throw new Error("Usuários praticantes do seed não encontrados.");
+  }
+
+  const reservasGestaoDemo = [
+    {
+      quadra: "Arena Central — Quadra 1",
+      praticanteId: lucas.id,
+      dia: 2,
+      horaInicio: 18,
+      horaFim: 19,
+      valorTotal: 100,
+      status: "AGUARDANDO_CONFIRMACAO",
+    },
+    {
+      quadra: "Arena Central — Quadra 2",
+      praticanteId: fernanda.id,
+      dia: 3,
+      horaInicio: 20,
+      horaFim: 21,
+      valorTotal: 120,
+      status: "CONFIRMADA",
+    },
+    {
+      quadra: "Sunset Padel Club",
+      praticanteId: rafael.id,
+      dia: 4,
+      horaInicio: 17,
+      horaFim: 18,
+      valorTotal: 150,
+      status: "AGUARDANDO_PAGAMENTO",
+    },
+    {
+      quadra: "Quadra do Parque",
+      praticanteId: fernanda.id,
+      dia: -2,
+      horaInicio: 16,
+      horaFim: 17,
+      valorTotal: 80,
+      status: "CANCELADA",
+    },
+  ];
+
+  for (const [index, demo] of reservasGestaoDemo.entries()) {
+    const quadraId = quadrasCriadas.get(demo.quadra);
+    if (!quadraId) continue;
+    const inicio = dataRelativa(demo.dia, demo.horaInicio);
+    const existe = await prisma.reserva.findFirst({
+      where: { quadraId, praticanteId: demo.praticanteId, inicio },
+    });
+    if (existe) continue;
+
+    await prisma.reserva.create({
+      data: {
+        quadraId,
+        praticanteId: demo.praticanteId,
+        inicio,
+        fim: dataRelativa(demo.dia, demo.horaFim),
+        valorTotal: demo.valorTotal,
+        status: demo.status,
+        ...(demo.status === "CANCELADA"
+          ? { justificativa: "Reserva cancelada para demonstração." }
+          : {}),
+        historicos: {
+          create: {
+            statusAnterior:
+              demo.status === "AGUARDANDO_PAGAMENTO" ? null : "AGUARDANDO_PAGAMENTO",
+            statusNovo: demo.status,
+            usuarioResponsavelId: demo.praticanteId,
+            observacao: "Reserva criada para demonstração.",
+          },
+        },
+        ...(demo.status !== "AGUARDANDO_PAGAMENTO"
+          ? {
+              transacoes: {
+                create: [
+                  {
+                    gatewayTxId: `PAY-SEED-${index + 1}`,
+                    tipo: "PAGAMENTO",
+                    valor: demo.valorTotal,
+                    status: "APROVADO",
+                    usuarioResponsavelId: demo.praticanteId,
+                  },
+                  ...(demo.status === "CANCELADA"
+                    ? [
+                        {
+                          gatewayTxId: `REF-SEED-${index + 1}`,
+                          tipo: "REEMBOLSO",
+                          valor: demo.valorTotal,
+                          status: "REEMBOLSADO",
+                          usuarioResponsavelId: demo.praticanteId,
+                        },
+                      ]
+                    : []),
+                ],
+              },
+            }
+          : {}),
+        ...(demo.status === "CANCELADA"
+          ? {
+              notificacoes: {
+                create: {
+                  usuarioId: demo.praticanteId,
+                  titulo: "Reserva cancelada",
+                  mensagem: "A reserva foi cancelada e o reembolso foi solicitado.",
+                },
+              },
+            }
+          : {}),
+      },
+    });
   }
 
   console.log("Seed de demonstração concluído.");

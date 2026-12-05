@@ -56,4 +56,3 @@ export const perfilLabel: Record<PerfilUsuario, string> = {
   PROPRIETARIO: 'Proprietário',
   PRATICANTE: 'Praticante',
 }
-

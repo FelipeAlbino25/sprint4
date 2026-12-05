@@ -116,7 +116,7 @@ The visual style is **Athletic Editorial**. It utilizes high-impact typography a
 
 ## Colors
 
-The palette is inspired by the intersection of nature and sports infrastructure. 
+The palette is inspired by the intersection of nature and sports infrastructure.
 
 *   **Primary (Court Green):** Used for primary actions, success states, and brand-heavy elements. It represents the turf and vitality.
 *   **Primary Deep:** A darker shade of Court Green reserved for large structural surfaces like the sidebar, where the brighter primary would be overwhelming.
@@ -126,17 +126,17 @@ The palette is inspired by the intersection of nature and sports infrastructure.
 
 ## Typography
 
-The typography strategy focuses on clarity and athletic rhythm. 
+The typography strategy focuses on clarity and athletic rhythm.
 
 **Lexend** is employed for all headings. Its geometric, highly legible structure communicates efficiency and modern performance. For large displays, tight letter spacing and heavy weights should be used to create an editorial feel.
 
-**Plus Jakarta Sans** handles all body copy and UI labels. Its slightly wider apertures and friendly character balance the rigor of the headlines, ensuring the interface feels approachable and easy to navigate during high-activity scenarios. 
+**Plus Jakarta Sans** handles all body copy and UI labels. Its slightly wider apertures and friendly character balance the rigor of the headlines, ensuring the interface feels approachable and easy to navigate during high-activity scenarios.
 
 Text hierarchy is enforced through weight variance rather than just size, ensuring that even at smaller scales on mobile devices, the information remains scan-ready.
 
 ## Layout & Spacing
 
-The layout philosophy follows a **Fluid Grid** model based on an 8px square rhythm. 
+The layout philosophy follows a **Fluid Grid** model based on an 8px square rhythm.
 
 Content should be organized into a 12-column grid for desktop and a 4-column grid for mobile. Large "safe areas" and generous margins are critical to this design system; they represent the physical space of an athletic court. Avoid cramped layouts; let elements breathe to convey a premium, professional experience.
 
@@ -154,7 +154,7 @@ Interactive elements like buttons should utilize a subtle "lift" effect on hover
 
 ## Shapes
 
-The shape language is **Rounded**, reflecting the geometry of sports equipment (tennis balls, racket handles). 
+The shape language is **Rounded**, reflecting the geometry of sports equipment (tennis balls, racket handles).
 
 The 0.5rem (8px) base radius provides a modern, friendly touch that softens the "hard performance" edges. Larger containers like image carousels or feature cards should use `rounded-xl` (24px) to create a distinct, modern-lifestyle silhouette. Buttons should maintain the standard 8px radius to feel sturdy and clickable.
 

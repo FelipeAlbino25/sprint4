@@ -53,12 +53,60 @@ model Foto {
 model Reserva {
   id Int @id @default(autoincrement())
   quadraId Int
+  praticanteId Int?
   inicio DateTime
   fim DateTime
-  status String @default("PENDENTE")
+  valorTotal Decimal @default(0)
+  status String @default("AGUARDANDO_PAGAMENTO")
+  justificativa String?
   quadra Quadra @relation(fields: [quadraId], references: [id], onDelete: Restrict)
+  praticante Usuario? @relation("ReservasPraticante", fields: [praticanteId], references: [id], onDelete: Restrict)
+  historicos HistoricoReserva[]
+  transacoes TransacaoFinanceira[]
+  notificacoes Notificacao[]
   criadoEm DateTime @default(now())
+  atualizadoEm DateTime @default(now()) @updatedAt
   @@index([quadraId, inicio, status])
+  @@index([praticanteId])
+  @@index([status])
+}
+model HistoricoReserva {
+  id Int @id @default(autoincrement())
+  reservaId Int
+  statusAnterior String?
+  statusNovo String
+  usuarioResponsavelId Int?
+  observacao String?
+  criadoEm DateTime @default(now())
+  reserva Reserva @relation(fields: [reservaId], references: [id], onDelete: Cascade)
+  usuarioResponsavel Usuario? @relation("HistoricosResponsavel", fields: [usuarioResponsavelId], references: [id], onDelete: Restrict)
+  @@index([reservaId, criadoEm])
+}
+model TransacaoFinanceira {
+  id Int @id @default(autoincrement())
+  reservaId Int
+  gatewayTxId String
+  tipo String
+  valor Decimal
+  status String
+  usuarioResponsavelId Int?
+  criadoEm DateTime @default(now())
+  reserva Reserva @relation(fields: [reservaId], references: [id], onDelete: Cascade)
+  usuarioResponsavel Usuario? @relation("TransacoesResponsavel", fields: [usuarioResponsavelId], references: [id], onDelete: Restrict)
+  @@index([reservaId, tipo])
+}
+model Notificacao {
+  id Int @id @default(autoincrement())
+  usuarioId Int
+  reservaId Int?
+  titulo String
+  mensagem String
+  lida Boolean @default(false)
+  criadoEm DateTime @default(now())
+  usuario Usuario @relation("NotificacoesUsuario", fields: [usuarioId], references: [id], onDelete: Cascade)
+  reserva Reserva? @relation(fields: [reservaId], references: [id], onDelete: SetNull)
+  @@index([usuarioId, criadoEm])
+  @@index([reservaId])
 }
 model RegistroOperacao {
   id Int @id @default(autoincrement())
@@ -76,6 +124,10 @@ model Usuario {
   perfil String
   ativo Boolean @default(true)
   statusAprovacao String?
+  reservas Reserva[] @relation("ReservasPraticante")
+  historicosReserva HistoricoReserva[] @relation("HistoricosResponsavel")
+  transacoesFinanceiras TransacaoFinanceira[] @relation("TransacoesResponsavel")
+  notificacoes Notificacao[] @relation("NotificacoesUsuario")
   criadoEm DateTime @default(now())
   atualizadoEm DateTime @updatedAt
 }
