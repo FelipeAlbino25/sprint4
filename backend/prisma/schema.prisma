@@ -1,0 +1,67 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+datasource db {
+  provider = "sqlite"
+}
+model Quadra {
+  id Int @id @default(autoincrement())
+  proprietarioId Int
+  nome String
+  endereco String
+  latitude Float?
+  longitude Float?
+  precoHora Decimal
+  regrasUso String
+  funcionamento Json
+  politicaCancelamento Json
+  modoConfirmacao String @default("AUTOMATICA")
+  status String @default("PENDENTE_APROVACAO")
+  esportes QuadraEsporte[]
+  fotos Foto[]
+  reservas Reserva[]
+  criadoEm DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+  @@index([proprietarioId])
+  @@index([status])
+}
+model Esporte {
+  id Int @id @default(autoincrement())
+  nome String @unique
+  quadras QuadraEsporte[]
+}
+model QuadraEsporte {
+  quadraId Int
+  esporteId Int
+  quadra Quadra @relation(fields: [quadraId], references: [id], onDelete: Cascade)
+  esporte Esporte @relation(fields: [esporteId], references: [id], onDelete: Restrict)
+  @@id([quadraId, esporteId])
+}
+model Foto {
+  id Int @id @default(autoincrement())
+  formato String
+  tamanhoBytes Int
+  url String
+  quadraId Int
+  quadra Quadra @relation(fields: [quadraId], references: [id], onDelete: Cascade)
+  @@index([quadraId])
+}
+model Reserva {
+  id Int @id @default(autoincrement())
+  quadraId Int
+  inicio DateTime
+  fim DateTime
+  status String @default("PENDENTE")
+  quadra Quadra @relation(fields: [quadraId], references: [id], onDelete: Restrict)
+  criadoEm DateTime @default(now())
+  @@index([quadraId, inicio, status])
+}
+model RegistroOperacao {
+  id Int @id @default(autoincrement())
+  evento String
+  detalhes Json?
+  quadraId Int?
+  criadoEm DateTime @default(now())
+  @@index([quadraId, criadoEm])
+}
