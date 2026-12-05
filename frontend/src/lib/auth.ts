@@ -7,7 +7,7 @@ export type UserSession = {
   perfil: PerfilUsuario
 }
 
-const STORAGE_KEY = 'quadrabase_usuario'
+const STORAGE_KEY = 'multicourts_usuario'
 
 export function loadSession(): UserSession | null {
   try {
