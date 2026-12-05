@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import './App.css'
+import { clearSession, getInitials, loadSession, perfilLabel, saveSession, type UserSession } from './auth'
+import { LoginPage } from './LoginPage'
+import { ProfilePortal } from './ProfilePortal'
 
 type Sport = { id: number; nome: string }
 type Photo = { id?: number; formato: string; tamanhoBytes: number; url: string }
@@ -22,6 +25,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 function App() {
+  const [user, setUser] = useState<UserSession | null>(() => loadSession())
   const [courts, setCourts] = useState<Court[]>([])
   const [sports, setSports] = useState<Sport[]>([])
   const [query, setQuery] = useState('')
@@ -34,14 +38,32 @@ function App() {
   const [notice, setNotice] = useState<{ text: string; kind: 'success' | 'error' } | null>(null)
 
   const refresh = useCallback(async () => {
+    if (!user || user.perfil !== 'PROPRIETARIO') return
     setLoading(true)
     try {
-      const [items, catalog] = await Promise.all([request<Court[]>('/api/quadras'), request<Sport[]>('/api/quadras/esportes')])
+      const [items, catalog] = await Promise.all([
+        request<Court[]>(`/api/quadras?proprietarioId=${user.id}`),
+        request<Sport[]>('/api/quadras/esportes'),
+      ])
       setCourts(items); setSports(catalog)
     } catch (error) { setNotice({ text: error instanceof Error ? error.message : 'Não foi possível carregar os dados', kind: 'error' }) }
     finally { setLoading(false) }
-  }, [])
+  }, [user])
   useEffect(() => { void refresh() }, [refresh])
+
+  function handleLogin(session: UserSession) {
+    saveSession(session)
+    setUser(session)
+    setNotice(null)
+  }
+
+  function handleLogout() {
+    clearSession()
+    setUser(null)
+    setCourts([])
+    setSports([])
+    setNotice(null)
+  }
 
   const visible = useMemo(() => courts.filter((court) => {
     const matchesText = `${court.nome} ${court.endereco}`.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'))
@@ -64,7 +86,7 @@ function App() {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setNotice(null)
-    const payload = { proprietarioId: editing?.proprietarioId ?? 1, nome: form.nome.trim(), endereco: form.endereco.trim(), precoHora: Number(form.precoHora), regrasUso: form.regrasUso.trim(), esporteIds: form.sportIds,
+    const payload = { proprietarioId: editing?.proprietarioId ?? user?.id ?? 1, nome: form.nome.trim(), endereco: form.endereco.trim(), precoHora: Number(form.precoHora), regrasUso: form.regrasUso.trim(), esporteIds: form.sportIds,
       funcionamento: { horario: form.funcionamento }, politicaCancelamento: { prazoHoras: Number(form.cancelamentoHoras), reembolsoPercentual: Number(form.cancelamentoPercentual) }, modoConfirmacao: form.modoConfirmacao,
       ...(editing ? { fotos: form.fotos } : {}) }
     try {
@@ -92,15 +114,25 @@ function App() {
   function addPhoto() { update('fotos', [...form.fotos, { formato: 'JPG', tamanhoBytes: 0, url: '' }]) }
   function editPhoto(index: number, field: keyof Photo, value: string | number) { update('fotos', form.fotos.map((photo, i) => i === index ? { ...photo, [field]: value } : photo)) }
 
+  if (!user) {
+    return <LoginPage onLogin={handleLogin} />
+  }
+
+  if (user.perfil !== 'PROPRIETARIO') {
+    return <ProfilePortal user={user} onLogout={handleLogout} />
+  }
+
+  const initials = getInitials(user.nome)
+
   return <div className="admin-shell">
     <aside className="sidebar">
       <a className="brand" href="#inicio"><span className="brand-mark">q.</span><span>quadra<span className="brand-light">base</span><small>PAINEL DO PROPRIETÁRIO</small></span></a>
       <div className="nav-label">GESTÃO</div>
       <a className="nav-item active" href="#quadras"><span className="nav-icon">▦</span>Minhas quadras<span className="nav-count">{courts.length}</span></a>
-      <div className="sidebar-bottom"><div className="avatar">PR</div><div className="profile"><strong>Proprietário</strong><span>Administrador</span></div><span className="dots">···</span></div>
+      <div className="sidebar-bottom"><div className="avatar">{initials}</div><div className="profile"><strong>{user.nome}</strong><span>{perfilLabel[user.perfil]}</span></div><button type="button" className="logout-button" onClick={handleLogout} title="Encerrar sessão">Sair</button></div>
     </aside>
     <main className="main-area" id="quadras">
-      <header className="topbar"><div className="breadcrumbs">Painel <span>/</span> <strong>Minhas quadras</strong></div><div className="topbar-right"><span className="connection"><i /> API conectada</span><div className="avatar small">PR</div></div></header>
+      <header className="topbar"><div className="breadcrumbs">Painel <span>/</span> <strong>Minhas quadras</strong></div><div className="topbar-right"><span className="connection"><i /> API conectada</span><button type="button" className="button subtle" onClick={handleLogout}>Sair</button><div className="avatar small">{initials}</div></div></header>
       <div className="page-content">
         <div className="page-heading"><div><div className="eyebrow">ADMINISTRAÇÃO</div><h1>Minhas quadras</h1><p>Cadastre e gerencie os espaços disponíveis para reserva.</p></div><button className="button primary" onClick={startCreate}><span>＋</span> Nova quadra</button></div>
         {notice && <div className={`notice ${notice.kind}`} role="status"><span>{notice.kind === 'success' ? '✓' : '!'}</span>{notice.text}<button onClick={() => setNotice(null)} aria-label="Fechar aviso">×</button></div>}

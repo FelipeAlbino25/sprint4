@@ -65,3 +65,14 @@ model RegistroOperacao {
   criadoEm DateTime @default(now())
   @@index([quadraId, criadoEm])
 }
+model Usuario {
+  id Int @id @default(autoincrement())
+  nomeUsuario String @unique
+  senha String
+  nome String
+  perfil String
+  ativo Boolean @default(true)
+  statusAprovacao String?
+  criadoEm DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+}
