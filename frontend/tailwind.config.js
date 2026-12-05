@@ -93,6 +93,7 @@ export default {
         primary: {
           DEFAULT: token("primary"),
           deep: token("primary-deep"),
+          dark: token("primary-dark"),
           container: token("primary-container"),
           fixed: token("primary-fixed"),
           "fixed-dim": token("primary-fixed-dim"),

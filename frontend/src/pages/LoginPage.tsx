@@ -52,7 +52,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
 
       <section className="relative w-[min(440px,100%)] rounded-xl border border-surface-high border-t-4 border-t-secondary bg-surface-lowest p-8 shadow-ambient max-500:p-6" aria-labelledby="login-title">
         <div className="mb-8 flex items-center gap-3 font-display text-[22px] font-bold leading-[1.15] tracking-[-0.02em] text-on-surface">
-          <span className="grid h-12 w-12 place-items-center rounded-lg bg-secondary-container text-on-secondary-container">
+          <span className="grid h-12 w-12 place-items-center rounded-lg bg-primary text-on-primary">
             <BrandMark className="h-7 w-7" />
           </span>
           <span>

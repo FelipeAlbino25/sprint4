@@ -5,10 +5,15 @@ type BrandMarkProps = {
 export function BrandMark({ className = 'h-6 w-6' }: BrandMarkProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      <rect x="2" y="2" width="9" height="9" rx="1.8" fill="currentColor" />
-      <rect x="13" y="2" width="9" height="9" rx="1.8" fill="currentColor" opacity="0.55" />
-      <rect x="2" y="13" width="9" height="9" rx="1.8" fill="currentColor" opacity="0.55" />
-      <rect x="13" y="13" width="9" height="9" rx="1.8" fill="currentColor" />
+      <path
+        d="M3 19V6h18v13"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M7.5 6v13M12 6v13M16.5 6v13" stroke="currentColor" strokeWidth="1.1" opacity="0.55" />
+      <path d="M3 10.3h18M3 14.6h18" stroke="currentColor" strokeWidth="1.1" opacity="0.55" />
     </svg>
   )
 }

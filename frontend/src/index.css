@@ -38,6 +38,7 @@
     /* ---------- Primary (Green) ---------- */
     --color-primary-rgb: 36 109 0;                       /* #246d00 */
     --color-primary-deep-rgb: 20 61 0;                   /* #143d00 */
+    --color-primary-dark-rgb: 29 93 0;                   /* #1d5d00 */
     --color-on-primary-rgb: 255 255 255;
     --color-primary-container-rgb: 126 217 87;           /* #7ed957 */
     --color-on-primary-container-rgb: 29 93 0;           /* #1d5d00 */

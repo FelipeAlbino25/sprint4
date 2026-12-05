@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
-import { getInitials, perfilLabel, type UserSession } from '../lib/auth'
+import Avatar from 'boring-avatars'
+import { perfilLabel, type UserSession } from '../lib/auth'
 import { BrandMark } from './BrandMark'
 
 type IconProps = { className?: string }
@@ -114,7 +115,6 @@ export function Sidebar({
   onLogout,
 }: SidebarProps) {
   const compact = collapsed && !mobileOpen
-  const initials = getInitials(user.nome)
 
   useEffect(() => {
     if (!mobileOpen) return
@@ -136,11 +136,11 @@ export function Sidebar({
       )}
       <aside
         aria-label="Painel de navegação"
-        className={`fixed inset-y-0 left-0 z-[30] flex flex-col overflow-y-auto bg-primary px-3 pb-4 pt-5 text-on-primary shadow-ambient transition-[width,transform] duration-200 max-900:w-[288px] max-900:max-w-[85vw] max-900:shadow-modal ${
+        className={`fixed inset-y-0 left-0 z-[30] flex flex-col overflow-y-auto bg-primary-dark px-3 pb-4 pt-5 text-on-primary shadow-ambient transition-[width,transform] duration-200 max-900:w-[288px] max-900:max-w-[85vw] max-900:shadow-modal ${
           compact ? 'w-[84px]' : 'w-[260px]'
         } ${mobileOpen ? 'max-900:translate-x-0' : 'max-900:-translate-x-full'}`}
       >
-        <div className="flex items-center gap-2">
+        <div className={`flex items-center gap-2 ${compact ? 'flex-col' : ''}`}>
           <a
             href="#conteudo"
             onClick={onCloseMobile}
@@ -149,8 +149,8 @@ export function Sidebar({
               compact ? 'justify-center' : ''
             }`}
           >
-            <span className="grid h-11 w-11 flex-none place-items-center rounded-lg bg-secondary-container text-on-secondary-container">
-              <BrandMark className="h-6 w-6" />
+            <span className="grid h-11 w-11 flex-none place-items-center text-on-primary">
+              <BrandMark className="h-7 w-7" />
             </span>
             {!compact && (
               <span className="grid min-w-0 gap-0.5">
@@ -161,6 +161,16 @@ export function Sidebar({
               </span>
             )}
           </a>
+          <button
+            type="button"
+            onClick={onToggleCollapsed}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? 'Expandir menu lateral' : 'Recolher menu lateral'}
+            title={collapsed ? 'Expandir menu lateral' : 'Recolher menu lateral'}
+            className="grid h-9 w-9 flex-none place-items-center rounded-lg text-on-primary/85 transition hover:bg-on-primary/15 hover:text-on-primary max-900:hidden"
+          >
+            <ChevronIcon direction={collapsed ? 'right' : 'left'} className="h-5 w-5" />
+          </button>
           <button
             type="button"
             onClick={onCloseMobile}
@@ -208,27 +218,15 @@ export function Sidebar({
         </nav>
 
         <div className="mt-auto flex flex-col gap-2 pt-4">
-          <button
-            type="button"
-            onClick={onToggleCollapsed}
-            aria-expanded={!collapsed}
-            aria-label={collapsed ? 'Expandir menu lateral' : 'Recolher menu lateral'}
-            title={collapsed ? 'Expandir menu lateral' : 'Recolher menu lateral'}
-            className={`flex min-h-[44px] items-center gap-3 rounded-lg text-[13px] font-semibold text-on-primary/85 transition hover:bg-on-primary/10 hover:text-on-primary max-900:hidden ${
-              compact ? 'justify-center px-0' : 'px-3'
-            }`}
-          >
-            <ChevronIcon direction={collapsed ? 'right' : 'left'} />
-            {!compact && <span>Recolher</span>}
-          </button>
-
           <div className={`flex items-center gap-3 border-t border-on-primary/20 px-1 pt-3 ${compact ? 'flex-col' : ''}`}>
-            <div
-              className="grid h-10 w-10 flex-none place-items-center rounded-full bg-secondary text-[12px] font-bold text-on-secondary"
-              aria-hidden="true"
-            >
-              {initials}
-            </div>
+            <span className="flex-none" aria-hidden="true">
+              <Avatar
+                name={user.nome}
+                size={40}
+                variant="beam"
+                colors={['#1d5d00', '#246d00', '#f3e08f', '#9cf973', '#70621f']}
+              />
+            </span>
             {!compact && (
               <div className="grid min-w-0 gap-0.5 text-[12px]">
                 <strong className="truncate text-on-primary">{user.nome}</strong>
@@ -240,11 +238,11 @@ export function Sidebar({
               onClick={onLogout}
               aria-label="Encerrar sessão"
               title="Encerrar sessão"
-              className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-on-primary/35 bg-on-primary/10 text-[13px] font-semibold text-on-primary transition hover:bg-on-primary/20 ${
-                compact ? 'w-11 px-0' : 'ml-auto px-3'
+              className={`inline-flex h-7 flex-none items-center justify-center gap-1 rounded-md text-[11px] font-semibold text-on-primary/85 transition hover:bg-on-primary/15 hover:text-on-primary ${
+                compact ? 'w-7 px-0' : 'ml-auto px-1.5'
               }`}
             >
-              <LogOutIcon />
+              <LogOutIcon className="h-3.5 w-3.5" />
               {!compact && <span>Sair</span>}
             </button>
           </div>
