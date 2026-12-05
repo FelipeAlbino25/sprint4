@@ -3,7 +3,7 @@ import type { UserSession } from '../lib/auth'
 import { useCatalog } from '../hooks/useCatalog'
 import { useSidebar } from '../hooks/useSidebar'
 import { Button } from '../components/Button'
-import { CourtIcon, MenuButton, Sidebar } from '../components/Sidebar'
+import { CourtIcon, Sidebar } from '../components/Sidebar'
 import { CatalogFilters } from '../components/catalog/CatalogFilters'
 import { CourtCard } from '../components/catalog/CourtCard'
 import { CourtDetailDrawer } from '../components/catalog/CourtDetailDrawer'
@@ -114,19 +114,7 @@ export function PractitionerCatalog({ user, onLogout }: PractitionerCatalogProps
         } max-900:ml-0 max-900:w-full`}
         id="conteudo"
       >
-        <header className="flex h-[72px] items-center gap-3 border-b border-surface-high bg-surface-lowest px-8 max-1050:px-6 max-760:h-16 max-760:px-4">
-          <MenuButton onClick={nav.openMobile} />
-          <div className="text-[13px] text-on-surface-variant max-500:text-[11px]">
-            Painel <span className="px-2 text-outline-variant">/</span>{' '}
-            <strong className="font-semibold text-tertiary">Explorar quadras</strong>
-          </div>
-          <div className="ml-auto flex items-center gap-4">
-            <span className="flex items-center gap-2 text-[12px] font-medium text-on-surface-variant max-500:hidden">
-              <i className="h-2 w-2 rounded-full bg-primary shadow-status-primary" /> Sessão ativa
-              ({user.nomeUsuario})
-            </span>
-          </div>
-        </header>
+   
 
         <div className="mx-auto max-w-container px-16 pb-16 pt-10 max-1050:px-6 max-1050:py-8 max-760:px-5 max-760:pb-12 max-760:pt-6">
           <CatalogFilters
@@ -138,10 +126,7 @@ export function PractitionerCatalog({ user, onLogout }: PractitionerCatalogProps
             onChange={catalog.update}
             onClear={catalog.clear}
             onUseLocation={catalog.useLocation}
-            onSearch={() => {
-              catalog.refresh()
-              irParaResultados()
-            }}
+            onSearch={irParaResultados}
           />
 
           <section

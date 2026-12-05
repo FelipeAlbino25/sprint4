@@ -50,7 +50,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
       <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-primary/10 blur-3xl" aria-hidden="true" />
       <div className="pointer-events-none absolute -bottom-28 -right-20 h-80 w-80 rounded-full bg-secondary-container/50 blur-3xl" aria-hidden="true" />
 
-      <section className="relative w-[min(440px,100%)] rounded-xl border border-surface-high border-t-4 border-t-secondary bg-surface-lowest p-8 shadow-ambient max-500:p-6" aria-labelledby="login-title">
+      <section className="relative w-[min(440px,100%)] rounded-xl border border-surface-high border-t-4 border-t-primary bg-surface-lowest p-8 shadow-ambient max-500:p-6" aria-labelledby="login-title">
         <div className="mb-8 flex items-center gap-3 font-display text-[22px] font-bold leading-[1.15] tracking-[-0.02em] text-on-surface">
           <span className="grid h-12 w-12 place-items-center rounded-lg bg-primary text-on-primary">
             <BrandMark className="h-7 w-7" />

@@ -21,6 +21,20 @@ const horarios = Array.from({ length: 14 }, (_, indice) =>
   `${String(indice + 8).padStart(2, '0')}:00`,
 )
 
+const rotulosOrdenacao: Record<string, string> = {
+  distancia: 'Mais perto',
+  preco: 'Menor preço',
+}
+
+function proximoHorario(horario: string) {
+  return `${String(Number(horario.slice(0, 2)) + 1).padStart(2, '0')}:00`
+}
+
+function formatarData(data: string) {
+  const [ano, mes, dia] = data.split('-')
+  return `${dia}/${mes}/${ano}`
+}
+
 const segmento =
   'flex min-w-0 flex-col gap-0.5 rounded-full px-4 py-2 transition hover:bg-surface-low focus-within:bg-surface-low'
 const rotulo = 'text-[10px] font-bold uppercase tracking-[0.12em] text-tertiary'
@@ -67,10 +81,7 @@ export function CatalogFilters({
 
   function alterarHorario(horario: string) {
     onChange('horaInicio', horario)
-    onChange(
-      'horaFim',
-      horario ? `${String(Number(horario.slice(0, 2)) + 1).padStart(2, '0')}:00` : '',
-    )
+    onChange('horaFim', horario ? proximoHorario(horario) : '')
   }
 
   const filtrosAvancadosAtivos = [
@@ -80,6 +91,80 @@ export function CatalogFilters({
     filters.ordenar,
     coords ? filters.raioKm : '',
   ].filter(Boolean).length
+
+  const precoInvalido =
+    filters.precoMin !== '' &&
+    filters.precoMax !== '' &&
+    Number(filters.precoMin) > Number(filters.precoMax)
+
+  const esporteSelecionado = sports.find(
+    (sport) => String(sport.id) === filters.esporteId,
+  )
+
+  const chips: { id: string; label: string; onRemove: () => void }[] = []
+  if (filters.cidade) {
+    chips.push({
+      id: 'cidade',
+      label: `Local: ${filters.cidade}`,
+      onRemove: () => onChange('cidade', ''),
+    })
+  }
+  if (filters.data) {
+    chips.push({
+      id: 'data',
+      label: `Data: ${formatarData(filters.data)}`,
+      onRemove: () => {
+        onChange('data', '')
+        onChange('horaInicio', '')
+        onChange('horaFim', '')
+      },
+    })
+  }
+  if (filters.horaInicio) {
+    chips.push({
+      id: 'horario',
+      label: `Horário: ${filters.horaInicio}–${filters.horaFim}`,
+      onRemove: () => {
+        onChange('horaInicio', '')
+        onChange('horaFim', '')
+      },
+    })
+  }
+  if (esporteSelecionado) {
+    chips.push({
+      id: 'esporte',
+      label: `Esporte: ${esporteSelecionado.nome}`,
+      onRemove: () => onChange('esporteId', ''),
+    })
+  }
+  if (filters.precoMin) {
+    chips.push({
+      id: 'precoMin',
+      label: `Mín: R$ ${filters.precoMin}`,
+      onRemove: () => onChange('precoMin', ''),
+    })
+  }
+  if (filters.precoMax) {
+    chips.push({
+      id: 'precoMax',
+      label: `Máx: R$ ${filters.precoMax}`,
+      onRemove: () => onChange('precoMax', ''),
+    })
+  }
+  if (filters.ordenar) {
+    chips.push({
+      id: 'ordenar',
+      label: `Ordem: ${rotulosOrdenacao[filters.ordenar] ?? filters.ordenar}`,
+      onRemove: () => onChange('ordenar', ''),
+    })
+  }
+  if (coords && filters.raioKm) {
+    chips.push({
+      id: 'raio',
+      label: `Raio: ${filters.raioKm} km`,
+      onRemove: () => onChange('raioKm', ''),
+    })
+  }
 
   return (
     <>
@@ -165,14 +250,14 @@ export function CatalogFilters({
                 <option value="">Qualquer horário</option>
                 {horarios.map((horario) => (
                   <option key={horario} value={horario}>
-                    {horario}
+                    {horario} – {proximoHorario(horario)}
                   </option>
                 ))}
               </select>
             </label>
 
             <Button type="submit" className="h-11 flex-none rounded-full px-6 max-760:w-full">
-              Buscar
+              Ver resultados
             </Button>
           </form>
 
@@ -226,18 +311,37 @@ export function CatalogFilters({
             <Input
               type="number"
               min="0"
+              inputMode="decimal"
               value={filters.precoMin}
-              onChange={(event) => onChange('precoMin', event.target.value)}
+              onChange={(event) =>
+                onChange('precoMin', event.target.value.replace(/^-+/, ''))
+              }
               placeholder="0"
+              aria-invalid={precoInvalido || undefined}
+              className={precoInvalido ? 'border-error focus:border-error' : undefined}
             />
           </Field>
-          <Field label="Preço máximo (R$)">
+          <Field
+            label="Preço máximo (R$)"
+            hint={
+              precoInvalido ? (
+                <span className="text-error">
+                  O preço mínimo não pode ser maior que o máximo.
+                </span>
+              ) : undefined
+            }
+          >
             <Input
               type="number"
               min="0"
+              inputMode="decimal"
               value={filters.precoMax}
-              onChange={(event) => onChange('precoMax', event.target.value)}
+              onChange={(event) =>
+                onChange('precoMax', event.target.value.replace(/^-+/, ''))
+              }
               placeholder="Sem limite"
+              aria-invalid={precoInvalido || undefined}
+              className={precoInvalido ? 'border-error focus:border-error' : undefined}
             />
           </Field>
           <Field label="Ordenar por">
@@ -277,11 +381,47 @@ export function CatalogFilters({
               ? 'Distância calculada a partir da sua localização.'
               : 'Permita o acesso à localização ou informe a cidade manualmente.'}
           </small>
-          <Button variant="text" size="sm" onClick={onClear}>
-            Limpar filtros
-          </Button>
         </div>
       </details>
+
+      {chips.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {chips.map((chip) => (
+            <span
+              key={chip.id}
+              className="inline-flex items-center gap-1 rounded-full border border-surface-high bg-surface-lowest py-1 pl-3 pr-1 text-[12px] font-medium text-on-surface-variant shadow-ambient"
+            >
+              {chip.label}
+              <button
+                type="button"
+                onClick={chip.onRemove}
+                aria-label={`Remover filtro: ${chip.label}`}
+                className="grid h-5 w-5 place-items-center rounded-full text-outline transition hover:bg-surface-container hover:text-on-surface"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  className="h-3 w-3"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            </span>
+          ))}
+          <button
+            type="button"
+            onClick={onClear}
+            className="text-[12px] font-semibold text-tertiary underline-offset-2 transition hover:text-on-surface hover:underline"
+          >
+            Limpar filtros
+          </button>
+        </div>
+      )}
     </>
   )
 }

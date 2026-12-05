@@ -206,7 +206,7 @@ export function Sidebar({
               {!compact && <span className="truncate">{item.label}</span>}
               {!compact && typeof item.badge === 'number' && (
                 <span
-                  className="ml-auto rounded-full bg-secondary px-2 py-0.5 text-[12px] font-bold leading-5 text-on-secondary"
+                  className="ml-auto rounded-full bg-secondary-container px-2 py-0.5 text-[12px] font-bold leading-5 text-on-secondary-container"
                   title={item.badgeLabel ?? `${item.badge}`}
                   aria-label={item.badgeLabel ?? `${item.badge}`}
                 >

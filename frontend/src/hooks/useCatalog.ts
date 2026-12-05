@@ -108,6 +108,9 @@ export function useCatalog() {
       },
       () => {
         setCoords(null)
+        setFilters((current) =>
+          current.raioKm ? { ...current, raioKm: '' } : current,
+        )
         setGeoError('Não foi possível acessar sua localização. Informe a cidade manualmente.')
         setGeoLoading(false)
       },

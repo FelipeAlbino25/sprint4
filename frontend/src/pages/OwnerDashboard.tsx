@@ -8,7 +8,7 @@ import { IconButton } from '../components/IconButton'
 import { Input } from '../components/Input'
 import { Select } from '../components/Select'
 import { Textarea } from '../components/Textarea'
-import { CalendarIcon, CourtIcon, MenuButton, Sidebar } from '../components/Sidebar'
+import { CalendarIcon, CourtIcon, Sidebar } from '../components/Sidebar'
 import { useSidebar } from '../hooks/useSidebar'
 import { OwnerReservations } from './OwnerReservations'
 
@@ -144,7 +144,7 @@ export function OwnerDashboard({ user, onLogout }: OwnerDashboardProps) {
       onLogout={onLogout}
     />
     <main className={`min-h-screen bg-surface transition-[margin] duration-200 ${nav.collapsed ? 'ml-[84px] w-[calc(100%-84px)]' : 'ml-[260px] w-[calc(100%-260px)]'} max-900:ml-0 max-900:w-full`} id="conteudo">
-      <header className="flex h-[72px] items-center gap-3 border-b border-surface-high bg-surface-lowest px-8 max-1050:px-6 max-760:h-16 max-760:px-4"><MenuButton onClick={nav.openMobile} /><div className="text-[13px] text-on-surface-variant max-500:text-[11px]">Painel <span className="px-2 text-outline-variant">/</span> <strong className="font-semibold text-tertiary">{section === 'quadras' ? 'Minhas quadras' : 'Gestão de reservas'}</strong></div><div className="ml-auto flex items-center gap-4"><span className="flex items-center gap-2 text-[12px] font-medium text-on-surface-variant max-500:hidden"><i className="h-2 w-2 rounded-full bg-primary shadow-status-primary" /> API conectada</span></div></header>
+     
       {section === 'reservas' ? (
         <OwnerReservations user={user} courts={courts} onPendingCountChange={setPendingReservationsCount} />
       ) : (
