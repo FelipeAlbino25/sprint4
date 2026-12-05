@@ -4,16 +4,17 @@ import { clearSession, getInitials, loadSession, perfilLabel, saveSession, type 
 import { LoginPage } from './LoginPage'
 import { ProfilePortal } from './ProfilePortal'
 import { ReservasPage, type Reservation } from './ReservasPage'
+import { PractitionerCatalog } from './pages/PractitionerCatalog'
 
 type Sport = { id: number; nome: string }
 type Photo = { id?: number; formato: string; tamanhoBytes: number; url: string }
 type Court = {
-  id: number; proprietarioId: number; nome: string; endereco: string; latitude?: number | null; longitude?: number | null
+  id: number; proprietarioId: number; nome: string; endereco: string; bairro: string; cidade: string; latitude?: number | null; longitude?: number | null
   precoHora: string | number; regrasUso: string; funcionamento: Record<string, string>; politicaCancelamento: Record<string, number>
   modoConfirmacao: string; status: string; esportes: { esporte: Sport }[]; fotos: Photo[]
 }
-type CourtForm = { nome: string; endereco: string; precoHora: string; regrasUso: string; sportIds: number[]; modoConfirmacao: string; funcionamento: string; cancelamentoHoras: string; cancelamentoPercentual: string; fotos: Photo[] }
-const emptyForm: CourtForm = { nome: '', endereco: '', precoHora: '', regrasUso: '', sportIds: [], modoConfirmacao: 'AUTOMATICA', funcionamento: 'Segunda a domingo, 08:00 às 22:00', cancelamentoHoras: '24', cancelamentoPercentual: '100', fotos: [] }
+type CourtForm = { nome: string; endereco: string; bairro: string; cidade: string; precoHora: string; regrasUso: string; sportIds: number[]; modoConfirmacao: string; funcionamento: string; cancelamentoHoras: string; cancelamentoPercentual: string; fotos: Photo[] }
+const emptyForm: CourtForm = { nome: '', endereco: '', bairro: '', cidade: '', precoHora: '', regrasUso: '', sportIds: [], modoConfirmacao: 'AUTOMATICA', funcionamento: 'Segunda a domingo, 08:00 às 22:00', cancelamentoHoras: '24', cancelamentoPercentual: '100', fotos: [] }
 const statusName: Record<string, string> = { PENDENTE_APROVACAO: 'Pendente', ATIVA: 'Ativa', INATIVA: 'Inativa' }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -81,7 +82,7 @@ function App() {
   function startCreate() { setEditing(null); setForm(emptyForm); setDialog(true) }
   function startEdit(court: Court) {
     setEditing(court)
-    setForm({ nome: court.nome, endereco: court.endereco, precoHora: String(court.precoHora), regrasUso: court.regrasUso,
+    setForm({ nome: court.nome, endereco: court.endereco, bairro: court.bairro, cidade: court.cidade, precoHora: String(court.precoHora), regrasUso: court.regrasUso,
       sportIds: court.esportes.map((item) => item.esporte.id), modoConfirmacao: court.modoConfirmacao,
       funcionamento: Object.values(court.funcionamento ?? {}).join(' · ') || 'Segunda a domingo, 08:00 às 22:00',
       cancelamentoHoras: String(court.politicaCancelamento?.prazoHoras ?? 24), cancelamentoPercentual: String(court.politicaCancelamento?.reembolsoPercentual ?? 100), fotos: court.fotos ?? [] })
@@ -92,7 +93,7 @@ function App() {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setNotice(null)
-    const payload = { proprietarioId: editing?.proprietarioId ?? user?.id ?? 1, nome: form.nome.trim(), endereco: form.endereco.trim(), precoHora: Number(form.precoHora), regrasUso: form.regrasUso.trim(), esporteIds: form.sportIds,
+    const payload = { proprietarioId: editing?.proprietarioId ?? user?.id ?? 1, nome: form.nome.trim(), endereco: form.endereco.trim(), bairro: form.bairro.trim(), cidade: form.cidade.trim(), precoHora: Number(form.precoHora), regrasUso: form.regrasUso.trim(), esporteIds: form.sportIds,
       funcionamento: { horario: form.funcionamento }, politicaCancelamento: { prazoHoras: Number(form.cancelamentoHoras), reembolsoPercentual: Number(form.cancelamentoPercentual) }, modoConfirmacao: form.modoConfirmacao,
       ...(editing ? { fotos: form.fotos } : {}) }
     try {
@@ -122,6 +123,10 @@ function App() {
 
   if (!user) {
     return <LoginPage onLogin={handleLogin} />
+  }
+
+  if (user.perfil === 'PRATICANTE') {
+    return <PractitionerCatalog key={user.id} user={user} onLogout={handleLogout} />
   }
 
   if (user.perfil !== 'PROPRIETARIO') {
@@ -164,7 +169,7 @@ function App() {
     </main>
     {dialog && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setDialog(false) }}><section className="modal" role="dialog" aria-modal="true" aria-labelledby="form-title"><header className="modal-header"><div><div className="eyebrow">CADASTRO DE ESPAÇO</div><h2 id="form-title">{editing ? 'Editar quadra' : 'Nova quadra'}</h2></div><button className="close-button" onClick={() => setDialog(false)} aria-label="Fechar">×</button></header>
       <form onSubmit={(event) => void save(event)}><div className="modal-body">
-        <div className="form-section"><h3>Informações básicas</h3><div className="field-grid"><label className="field full"><span>Nome da quadra <b>*</b></span><input required maxLength={100} value={form.nome} onChange={(e) => update('nome', e.target.value)} placeholder="Ex.: Arena Central — Quadra 1" /></label><label className="field full"><span>Endereço <b>*</b></span><input required value={form.endereco} onChange={(e) => update('endereco', e.target.value)} placeholder="Rua, número, bairro e cidade" /><small>As coordenadas serão obtidas pela geolocalização mockada.</small></label><label className="field"><span>Preço por hora (R$) <b>*</b></span><input required type="number" min="0" step="0.01" value={form.precoHora} onChange={(e) => update('precoHora', e.target.value)} placeholder="100,00" /></label><label className="field"><span>Modo de confirmação</span><select value={form.modoConfirmacao} onChange={(e) => update('modoConfirmacao', e.target.value)}><option value="AUTOMATICA">Automática</option><option value="MANUAL">Manual</option></select></label><label className="field full"><span>Regras de uso <b>*</b></span><textarea required rows={3} value={form.regrasUso} onChange={(e) => update('regrasUso', e.target.value)} placeholder="Descreva as regras para utilização da quadra" /></label></div></div>
+        <div className="form-section"><h3>Informações básicas</h3><div className="field-grid"><label className="field full"><span>Nome da quadra <b>*</b></span><input required maxLength={100} value={form.nome} onChange={(e) => update('nome', e.target.value)} placeholder="Ex.: Arena Central — Quadra 1" /></label><label className="field full"><span>Endereço <b>*</b></span><input required value={form.endereco} onChange={(e) => update('endereco', e.target.value)} placeholder="Rua e número" /><small>As coordenadas serão obtidas pela geolocalização mockada.</small></label><label className="field"><span>Bairro <b>*</b></span><input required value={form.bairro} onChange={(e) => update('bairro', e.target.value)} placeholder="Ex.: Centro" /></label><label className="field"><span>Cidade <b>*</b></span><input required value={form.cidade} onChange={(e) => update('cidade', e.target.value)} placeholder="Ex.: São Paulo" /></label><label className="field"><span>Preço por hora (R$) <b>*</b></span><input required type="number" min="0" step="0.01" value={form.precoHora} onChange={(e) => update('precoHora', e.target.value)} placeholder="100,00" /></label><label className="field"><span>Modo de confirmação</span><select value={form.modoConfirmacao} onChange={(e) => update('modoConfirmacao', e.target.value)}><option value="AUTOMATICA">Automática</option><option value="MANUAL">Manual</option></select></label><label className="field full"><span>Regras de uso <b>*</b></span><textarea required rows={3} value={form.regrasUso} onChange={(e) => update('regrasUso', e.target.value)} placeholder="Descreva as regras para utilização da quadra" /></label></div></div>
         <div className="form-section"><h3>Esportes disponíveis</h3>{sports.length ? <div className="sport-options">{sports.map((sport) => <label key={sport.id} className={`sport-option ${form.sportIds.includes(sport.id) ? 'selected' : ''}`}><input type="checkbox" checked={form.sportIds.includes(sport.id)} onChange={() => toggleSport(sport.id)} />{sport.nome}</label>)}</div> : <div className="inline-info">Nenhum esporte cadastrado no catálogo ainda.</div>}</div>
         <div className="form-section"><h3>Funcionamento e cancelamento</h3><div className="field-grid"><label className="field full"><span>Horário de funcionamento</span><input value={form.funcionamento} onChange={(e) => update('funcionamento', e.target.value)} placeholder="Segunda a domingo, 08:00 às 22:00" /></label><label className="field"><span>Prazo de cancelamento (horas)</span><input type="number" min="0" value={form.cancelamentoHoras} onChange={(e) => update('cancelamentoHoras', e.target.value)} /></label><label className="field"><span>Reembolso (%)</span><input type="number" min="0" max="100" value={form.cancelamentoPercentual} onChange={(e) => update('cancelamentoPercentual', e.target.value)} /></label></div></div>
         {editing && <div className="form-section"><div className="section-title-row"><h3>Fotos</h3><button type="button" className="text-button" onClick={addPhoto}>＋ Adicionar foto por URL</button></div>{form.fotos.map((photo, index) => <div className="photo-fields" key={index}><input aria-label="URL da foto" placeholder="https://…" value={photo.url} onChange={(e) => editPhoto(index, 'url', e.target.value)} /><select aria-label="Formato" value={photo.formato} onChange={(e) => editPhoto(index, 'formato', e.target.value)}><option>JPG</option><option>PNG</option></select><input aria-label="Tamanho em bytes" type="number" min="0" max="5242880" placeholder="Bytes" value={photo.tamanhoBytes || ''} onChange={(e) => editPhoto(index, 'tamanhoBytes', Number(e.target.value))} /><button type="button" className="remove-photo" onClick={() => update('fotos', form.fotos.filter((_, i) => i !== index))} aria-label="Remover foto">×</button></div>)}<small className="photo-help">JPG ou PNG, até 5 MB por imagem. O backend recebe URLs de fotos.</small></div>}

@@ -10,6 +10,8 @@ model Quadra {
   proprietarioId Int
   nome String
   endereco String
+  bairro String @default("")
+  cidade String @default("")
   latitude Float?
   longitude Float?
   precoHora Decimal
@@ -25,6 +27,7 @@ model Quadra {
   atualizadoEm DateTime @updatedAt
   @@index([proprietarioId])
   @@index([status])
+  @@index([cidade])
 }
 model Esporte {
   id Int @id @default(autoincrement())

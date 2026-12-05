@@ -2,6 +2,8 @@ import { Router } from "express";
 import { QuadraController } from "../controllers/quadra.controller.js";
 export const quadraRoutes = Router();
 quadraRoutes.get("/esportes", QuadraController.esportes);
+quadraRoutes.get("/catalogo", QuadraController.catalogo);
+quadraRoutes.get("/catalogo/:id", QuadraController.detalheCatalogo);
 quadraRoutes.get("/", QuadraController.listar);
 quadraRoutes.post("/", QuadraController.criar);
 quadraRoutes.put("/:id", QuadraController.editar);

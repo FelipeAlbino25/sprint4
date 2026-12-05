@@ -1,6 +1,6 @@
 <div align="center">
 
-# QuadraBase
+# MultiCourts
 
 **Uma plataforma de gestão de quadras esportivas**
 
@@ -11,7 +11,7 @@
 [![SQLite](https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](#)
 [![React](https://img.shields.io/badge/React-19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)](#)
 [![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white)](#)
-[![CSS](https://img.shields.io/badge/CSS-1572B6?style=for-the-badge&logo=css3&logoColor=white)](#)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](#)
 
 </div>
 
@@ -19,9 +19,9 @@
 
 ## Sobre o Projeto
 
-O **QuadraBase** é um mock funcional de uma aplicação para **gerenciamento de quadras esportivas**. Ele liga telas a uma API HTTP, aplica as regras de negócio dos requisitos e persiste os dados localmente, para que os fluxos possam ser demonstrados de ponta a ponta.
+O **MultiCourts** é um mock funcional de uma aplicação para **gerenciamento de quadras esportivas**. Ele liga telas a uma API HTTP, aplica as regras de negócio dos requisitos e persiste os dados localmente, para que os fluxos possam ser demonstrados de ponta a ponta.
 
-O projeto é um monorepo com um backend em **Express + Prisma + SQLite** e um frontend em **React + TypeScript + Vite**. A documentação de requisitos e arquitetura fica em [`documentacao/GUIA-IMPLEMENTACAO-REQUISITOS.md`](documentacao/GUIA-IMPLEMENTACAO-REQUISITOS.md).
+O projeto é um monorepo com um backend em **Express + Prisma + SQLite** e um frontend em **React + TypeScript + Vite + Tailwind CSS 3** (configurado via PostCSS, com utilitários no JSX e tokens de tema em `tailwind.config.js`). A documentação de requisitos e arquitetura fica em [`documentacao/GUIA-IMPLEMENTACAO-REQUISITOS.md`](documentacao/GUIA-IMPLEMENTACAO-REQUISITOS.md).
 
 
 > Este é um **mock acadêmico**: não foi projetado para produção. Autenticação, autorização e integrações externas usam implementações simplificadas.
@@ -45,6 +45,8 @@ HTTP → Routes → Controllers → Services → Repositories → Prisma/SQLite
 - **External** — interfaces e adaptadores mockados (ex.: geolocalização).
 
 O frontend consome a API via `/api/...`; o Vite faz proxy para `http://localhost:3000` em desenvolvimento.
+
+No frontend, a estilização usa **Tailwind CSS 3**: as classes utilitárias ficam diretamente nos componentes (`App.tsx`, `LoginPage.tsx`, `ProfilePortal.tsx`), enquanto `frontend/tailwind.config.js` consome os tokens do design system definidos como variáveis CSS em `frontend/src/index.css` (cores, tipografia Lexend/Plus Jakarta Sans, raios, sombras e breakpoints), conforme [`documentacao/DESIGN.md`](documentacao/DESIGN.md).
 
 ---
 

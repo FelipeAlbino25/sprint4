@@ -1,2 +1,228 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
-:root{font-family:'DM Sans',Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#202a35;background:#f5f6f8;font-synthesis:none;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;font-optical-sizing:auto;font-weight:400}*{box-sizing:border-box}body{margin:0;min-width:360px;min-height:100vh}button,input,select,textarea{font:inherit}button{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #a8b8c9;outline-offset:2px}a{color:inherit;text-decoration:none}::selection{background:#dce4eb;color:#18242e}
+@import url('https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* =========================================================
+       Multi Courts — Design System v1.1
+       Tokens from documentacao/DESIGN.md
+       RGB channels for Tailwind alpha support
+       ========================================================= */
+
+    /* ---------- Surface & Background ---------- */
+    --color-surface-rgb: 249 250 246;                    /* #f9faf6 */
+    --color-surface-dim-rgb: 217 218 215;                /* #d9dad7 */
+    --color-surface-bright-rgb: 249 250 246;
+    --color-surface-container-lowest-rgb: 255 255 255;
+    --color-surface-container-low-rgb: 243 244 240;      /* #f3f4f0 */
+    --color-surface-container-rgb: 237 238 234;          /* #edeee4 */
+    --color-surface-container-high-rgb: 231 233 229;     /* #e7e9e5 */
+    --color-surface-container-highest-rgb: 226 227 223;  /* #e2e3df */
+    --color-surface-variant-rgb: 226 227 223;
+    --color-background-rgb: 249 250 246;
+    --color-on-background-rgb: 26 28 26;
+
+    /* ---------- On Surface ---------- */
+    --color-on-surface-rgb: 26 28 26;                    /* #1a1c1a */
+    --color-on-surface-variant-rgb: 64 74 58;            /* #404a3a */
+    --color-inverse-surface-rgb: 46 49 47;
+    --color-inverse-on-surface-rgb: 240 241 237;
+
+    /* ---------- Outline ---------- */
+    --color-outline-rgb: 112 122 104;                    /* #707a68 */
+    --color-outline-variant-rgb: 191 202 181;            /* #bfcab5 */
+
+    /* ---------- Primary (Green) ---------- */
+    --color-primary-rgb: 36 109 0;                       /* #246d00 */
+    --color-primary-deep-rgb: 20 61 0;                   /* #143d00 */
+    --color-on-primary-rgb: 255 255 255;
+    --color-primary-container-rgb: 126 217 87;           /* #7ed957 */
+    --color-on-primary-container-rgb: 29 93 0;           /* #1d5d00 */
+    --color-inverse-primary-rgb: 129 220 90;             /* #81dc5a */
+    --color-surface-tint-rgb: 36 109 0;
+    --color-primary-fixed-rgb: 156 249 115;              /* #9cf973 */
+    --color-primary-fixed-dim-rgb: 129 220 90;
+    --color-on-primary-fixed-rgb: 6 33 0;
+    --color-on-primary-fixed-variant-rgb: 25 82 0;
+
+    /* ---------- Secondary (Solar / Warm) ---------- */
+    --color-secondary-rgb: 108 94 27;                    /* #6c5e1b */
+    --color-on-secondary-rgb: 255 255 255;
+    --color-secondary-container-rgb: 243 224 143;        /* #f3e08f */
+    --color-on-secondary-container-rgb: 112 98 31;       /* #70621f */
+    --color-secondary-fixed-rgb: 246 226 145;            /* #f6e291 */
+    --color-secondary-fixed-dim-rgb: 217 198 120;        /* #d9c678 */
+    --color-on-secondary-fixed-rgb: 33 27 0;
+    --color-on-secondary-fixed-variant-rgb: 83 70 2;
+
+    /* ---------- Tertiary (Soft Green) ---------- */
+    --color-tertiary-rgb: 67 104 54;                     /* #436836 */
+    --color-on-tertiary-rgb: 255 255 255;
+    --color-tertiary-container-rgb: 165 207 148;         /* #a5cf94 */
+    --color-on-tertiary-container-rgb: 53 89 42;
+    --color-tertiary-fixed-rgb: 195 239 177;
+    --color-tertiary-fixed-dim-rgb: 168 210 150;
+    --color-on-tertiary-fixed-rgb: 2 33 0;
+    --color-on-tertiary-fixed-variant-rgb: 43 79 33;
+
+    /* ---------- Error ---------- */
+    --color-error-rgb: 186 26 26;                        /* #ba1a1a */
+    --color-on-error-rgb: 255 255 255;
+    --color-error-container-rgb: 255 218 214;            /* #ffdad6 */
+    --color-on-error-container-rgb: 147 0 10;
+
+    /* ---------- Typography ---------- */
+    --font-display: 'Lexend', sans-serif;
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+    /* Display */
+    --text-display-lg: 48px;
+    --text-display-lg--line-height: 56px;
+    --text-display-lg--font-weight: 700;
+    --text-display-lg--letter-spacing: -0.02em;
+
+    --text-display-md: 40px;
+    --text-display-md--line-height: 48px;
+    --text-display-md--font-weight: 700;
+    --text-display-md--letter-spacing: -0.02em;
+
+    /* Headline */
+    --text-headline-lg: 32px;
+    --text-headline-lg--line-height: 40px;
+    --text-headline-lg--font-weight: 600;
+    --text-headline-lg--letter-spacing: -0.01em;
+
+    --text-headline-lg-mobile: 28px;
+    --text-headline-lg-mobile--line-height: 36px;
+    --text-headline-lg-mobile--font-weight: 600;
+    --text-headline-lg-mobile--letter-spacing: -0.01em;
+
+    --text-headline-md: 24px;
+    --text-headline-md--line-height: 32px;
+    --text-headline-md--font-weight: 600;
+
+    --text-headline-sm: 20px;
+    --text-headline-sm--line-height: 28px;
+    --text-headline-sm--font-weight: 600;
+
+    /* Title */
+    --text-title-lg: 18px;
+    --text-title-lg--line-height: 26px;
+    --text-title-lg--font-weight: 600;
+
+    --text-title-md: 16px;
+    --text-title-md--line-height: 24px;
+    --text-title-md--font-weight: 600;
+
+    /* Body */
+    --text-body-lg: 18px;
+    --text-body-lg--line-height: 28px;
+    --text-body-lg--font-weight: 400;
+
+    --text-body-md: 16px;
+    --text-body-md--line-height: 24px;
+    --text-body-md--font-weight: 400;
+
+    --text-body-sm: 14px;
+    --text-body-sm--line-height: 20px;
+    --text-body-sm--font-weight: 400;
+
+    /* Label */
+    --text-label-md: 14px;
+    --text-label-md--line-height: 20px;
+    --text-label-md--font-weight: 600;
+    --text-label-md--letter-spacing: 0.01em;
+
+    --text-label-sm: 12px;
+    --text-label-sm--line-height: 16px;
+    --text-label-sm--font-weight: 600;
+
+    --text-label-xs: 11px;
+    --text-label-xs--line-height: 14px;
+    --text-label-xs--font-weight: 600;
+    --text-label-xs--letter-spacing: 0.02em;
+
+    /* ---------- Shape (Radius) ---------- */
+    --radius-sm: 0.375rem;     /* 6px  */
+    --radius-base: 0.5rem;     /* 8px  */
+    --radius-md: 0.75rem;      /* 12px */
+    --radius-lg: 1rem;         /* 16px */
+    --radius-xl: 1.5rem;       /* 24px */
+    --radius-2xl: 2rem;        /* 32px */
+    --radius-full: 9999px;
+
+    /* ---------- Spacing ---------- */
+    --spacing-unit: 8px;
+    --spacing-gutter: 16px;
+    --spacing-margin-mobile: 20px;
+    --spacing-margin-desktop: 64px;
+    --container-max: 1280px;
+
+    /* ---------- Elevation (Ambient green-tinted shadows) ---------- */
+    --shadow-ambient: 0 1px 3px rgba(13, 26, 7, 0.04), 0 1px 2px rgba(13, 26, 7, 0.03);
+    --shadow-lift: 0 4px 12px rgba(22, 163, 74, 0.08), 0 2px 4px rgba(13, 26, 7, 0.04);
+    --shadow-raised: 0 8px 24px rgba(22, 163, 74, 0.10), 0 4px 8px rgba(13, 26, 7, 0.05);
+    --shadow-modal: 0 20px 48px rgba(13, 26, 7, 0.16), 0 8px 16px rgba(13, 26, 7, 0.08);
+    --shadow-focus-primary: 0 0 0 3px rgba(126, 217, 87, 0.35);
+    --shadow-status-primary: 0 0 0 3px rgba(36, 109, 0, 0.18);
+
+    /* ---------- Base ---------- */
+    font-family: var(--font-sans);
+    color: rgb(var(--color-on-surface-rgb));
+    background: rgb(var(--color-surface-rgb));
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-optical-sizing: auto;
+    font-weight: 400;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    min-width: 360px;
+    min-height: 100vh;
+    background: rgb(var(--color-surface-rgb));
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 3px solid rgb(var(--color-primary-rgb));
+    outline-offset: 2px;
+  }
+
+  aside[aria-label="Painel de navegação"] :focus-visible {
+    outline-color: rgb(var(--color-primary-container-rgb));
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  ::selection {
+    background: rgb(var(--color-primary-container-rgb));
+    color: rgb(var(--color-on-primary-container-rgb));
+  }
+}
