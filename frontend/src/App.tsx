@@ -3,6 +3,7 @@ import './App.css'
 import { clearSession, getInitials, loadSession, perfilLabel, saveSession, type UserSession } from './auth'
 import { LoginPage } from './LoginPage'
 import { ProfilePortal } from './ProfilePortal'
+import { ReservasPage, type Reservation } from './ReservasPage'
 
 type Sport = { id: number; nome: string }
 type Photo = { id?: number; formato: string; tamanhoBytes: number; url: string }
@@ -26,8 +27,10 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 
 function App() {
   const [user, setUser] = useState<UserSession | null>(() => loadSession())
+  const [section, setSection] = useState<'quadras' | 'reservas'>('quadras')
   const [courts, setCourts] = useState<Court[]>([])
   const [sports, setSports] = useState<Sport[]>([])
+  const [pendingReservationsCount, setPendingReservationsCount] = useState(0)
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('TODOS')
   const [form, setForm] = useState<CourtForm>(emptyForm)
@@ -41,11 +44,12 @@ function App() {
     if (!user || user.perfil !== 'PROPRIETARIO') return
     setLoading(true)
     try {
-      const [items, catalog] = await Promise.all([
+      const [items, catalog, pendingReservas] = await Promise.all([
         request<Court[]>(`/api/quadras?proprietarioId=${user.id}`),
         request<Sport[]>('/api/quadras/esportes'),
+        request<Reservation[]>(`/api/reservas?proprietarioId=${user.id}&status=AGUARDANDO_CONFIRMACAO`),
       ])
-      setCourts(items); setSports(catalog)
+      setCourts(items); setSports(catalog); setPendingReservationsCount(pendingReservas.length)
     } catch (error) { setNotice({ text: error instanceof Error ? error.message : 'Não foi possível carregar os dados', kind: 'error' }) }
     finally { setLoading(false) }
   }, [user])
@@ -60,8 +64,10 @@ function App() {
   function handleLogout() {
     clearSession()
     setUser(null)
+    setSection('quadras')
     setCourts([])
     setSports([])
+    setPendingReservationsCount(0)
     setNotice(null)
   }
 
@@ -128,11 +134,15 @@ function App() {
     <aside className="sidebar">
       <a className="brand" href="#inicio"><span className="brand-mark">q.</span><span>quadra<span className="brand-light">base</span><small>PAINEL DO PROPRIETÁRIO</small></span></a>
       <div className="nav-label">GESTÃO</div>
-      <a className="nav-item active" href="#quadras"><span className="nav-icon">▦</span>Minhas quadras<span className="nav-count">{courts.length}</span></a>
+      <a className={`nav-item ${section === 'quadras' ? 'active' : ''}`} href="#quadras" onClick={(e) => { e.preventDefault(); setSection('quadras') }}><span className="nav-icon">▦</span>Minhas quadras<span className="nav-count">{courts.length}</span></a>
+      <a className={`nav-item ${section === 'reservas' ? 'active' : ''}`} href="#reservas" onClick={(e) => { e.preventDefault(); setSection('reservas') }}><span className="nav-icon">◫</span>Gestão de reservas<span className={`nav-count ${pendingReservationsCount > 0 ? 'nav-count-amber' : ''}`}>{pendingReservationsCount}</span></a>
       <div className="sidebar-bottom"><div className="avatar">{initials}</div><div className="profile"><strong>{user.nome}</strong><span>{perfilLabel[user.perfil]}</span></div><button type="button" className="logout-button" onClick={handleLogout} title="Encerrar sessão">Sair</button></div>
     </aside>
-    <main className="main-area" id="quadras">
-      <header className="topbar"><div className="breadcrumbs">Painel <span>/</span> <strong>Minhas quadras</strong></div><div className="topbar-right"><span className="connection"><i /> API conectada</span><button type="button" className="button subtle" onClick={handleLogout}>Sair</button><div className="avatar small">{initials}</div></div></header>
+    <main className="main-area" id={section}>
+      <header className="topbar"><div className="breadcrumbs">Painel <span>/</span> <strong>{section === 'quadras' ? 'Minhas quadras' : 'Gestão de reservas'}</strong></div><div className="topbar-right"><span className="connection"><i /> API conectada</span><button type="button" className="button subtle" onClick={handleLogout}>Sair</button><div className="avatar small">{initials}</div></div></header>
+      {section === 'reservas' ? (
+        <ReservasPage user={user} courts={courts} onPendingCountChange={setPendingReservationsCount} />
+      ) : (
       <div className="page-content">
         <div className="page-heading"><div><div className="eyebrow">ADMINISTRAÇÃO</div><h1>Minhas quadras</h1><p>Cadastre e gerencie os espaços disponíveis para reserva.</p></div><button className="button primary" onClick={startCreate}><span>＋</span> Nova quadra</button></div>
         {notice && <div className={`notice ${notice.kind}`} role="status"><span>{notice.kind === 'success' ? '✓' : '!'}</span>{notice.text}<button onClick={() => setNotice(null)} aria-label="Fechar aviso">×</button></div>}
@@ -150,6 +160,7 @@ function App() {
         </section>
         {!sports.length && !loading && <p className="helper-note">O catálogo de esportes está vazio. Cadastre esportes no banco para vinculá-los às quadras.</p>}
       </div>
+      )}
     </main>
     {dialog && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setDialog(false) }}><section className="modal" role="dialog" aria-modal="true" aria-labelledby="form-title"><header className="modal-header"><div><div className="eyebrow">CADASTRO DE ESPAÇO</div><h2 id="form-title">{editing ? 'Editar quadra' : 'Nova quadra'}</h2></div><button className="close-button" onClick={() => setDialog(false)} aria-label="Fechar">×</button></header>
       <form onSubmit={(event) => void save(event)}><div className="modal-body">
