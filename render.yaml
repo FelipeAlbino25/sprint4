@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: multicourts
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm run deploy -w backend
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        value: file:./prod.db
