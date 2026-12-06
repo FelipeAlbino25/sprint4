@@ -1,5 +1,5 @@
 import { perfilLabel, type UserSession } from '../lib/auth'
-import { HomeIcon, MenuButton, Sidebar } from '../components/Sidebar'
+import { HomeIcon, MobileBottomNav, Sidebar } from '../components/Sidebar'
 import { useSidebar } from '../hooks/useSidebar'
 
 type ProfilePortalProps = {
@@ -33,13 +33,17 @@ export function ProfilePortal({ user, onLogout }: ProfilePortalProps) {
     user.perfil === 'ADMINISTRADOR' ? portalConfig.ADMINISTRADOR : portalConfig.PRATICANTE
   const nav = useSidebar()
 
+  const navItems = [
+    { label: config.navItem, href: '#conteudo', icon: <HomeIcon />, current: true },
+  ]
+
   return (
     <div className="flex min-h-screen bg-surface text-on-surface">
       <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-surface-lowest focus:px-4 focus:py-3 focus:text-[14px] focus:font-semibold focus:text-primary focus:shadow-modal">Pular para o conteúdo</a>
       <Sidebar
         user={user}
         subtitle={config.panelSubtitle}
-        items={[{ label: config.navItem, href: '#conteudo', icon: <HomeIcon />, current: true }]}
+        items={navItems}
         collapsed={nav.collapsed}
         onToggleCollapsed={nav.toggleCollapsed}
         mobileOpen={nav.mobileOpen}
@@ -47,9 +51,7 @@ export function ProfilePortal({ user, onLogout }: ProfilePortalProps) {
         onLogout={onLogout}
       />
 
-      <main className={`min-h-screen bg-surface transition-[margin] duration-200 ${nav.collapsed ? 'ml-[84px] w-[calc(100%-84px)]' : 'ml-[260px] w-[calc(100%-260px)]'} max-900:ml-0 max-900:w-full`} id="conteudo">
-        
-
+      <main className={`min-h-screen bg-surface transition-[margin] duration-200 ${nav.collapsed ? 'ml-[84px] w-[calc(100%-84px)]' : 'ml-[260px] w-[calc(100%-260px)]'} max-900:ml-0 max-900:w-full max-900:pb-[72px]`} id="conteudo">
         <div className="mx-auto max-w-container px-16 pb-16 pt-10 max-1050:px-6 max-1050:py-8 max-760:px-5 max-760:pb-12 max-760:pt-6">
           <div className="mb-8 flex items-end justify-between gap-6 max-760:items-start max-760:gap-4 max-500:block">
             <div>
@@ -71,6 +73,8 @@ export function ProfilePortal({ user, onLogout }: ProfilePortalProps) {
           </section>
         </div>
       </main>
+
+      <MobileBottomNav items={navItems} user={user} onOpenAccount={nav.openMobile} />
     </div>
   )
 }

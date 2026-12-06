@@ -3,7 +3,7 @@ import type { UserSession } from '../lib/auth'
 import { useCatalog } from '../hooks/useCatalog'
 import { useSidebar } from '../hooks/useSidebar'
 import { Button } from '../components/Button'
-import { CourtIcon, Sidebar } from '../components/Sidebar'
+import { CourtIcon, MobileBottomNav, Sidebar } from '../components/Sidebar'
 import { CatalogFilters } from '../components/catalog/CatalogFilters'
 import { CourtCard } from '../components/catalog/CourtCard'
 import { CourtDetailDrawer } from '../components/catalog/CourtDetailDrawer'
@@ -81,6 +81,16 @@ export function PractitionerCatalog({ user, onLogout }: PractitionerCatalogProps
 
   const visiveis = expandido ? catalog.items : catalog.items.slice(0, 3)
 
+  const navItems = [
+    {
+      label: 'Explorar quadras',
+      href: '#conteudo',
+      icon: <CourtIcon />,
+      current: true,
+      badge: catalog.total,
+    },
+  ]
+
   return (
     <div className="flex min-h-screen bg-surface text-on-surface">
       <a
@@ -92,15 +102,7 @@ export function PractitionerCatalog({ user, onLogout }: PractitionerCatalogProps
       <Sidebar
         user={user}
         subtitle="Área do praticante"
-        items={[
-          {
-            label: 'Explorar quadras',
-            href: '#conteudo',
-            icon: <CourtIcon />,
-            current: true,
-            badge: catalog.total,
-          },
-        ]}
+        items={navItems}
         collapsed={nav.collapsed}
         onToggleCollapsed={nav.toggleCollapsed}
         mobileOpen={nav.mobileOpen}
@@ -111,11 +113,9 @@ export function PractitionerCatalog({ user, onLogout }: PractitionerCatalogProps
       <main
         className={`min-h-screen bg-surface transition-[margin] duration-200 ${
           nav.collapsed ? 'ml-[84px] w-[calc(100%-84px)]' : 'ml-[260px] w-[calc(100%-260px)]'
-        } max-900:ml-0 max-900:w-full`}
+        } max-900:ml-0 max-900:w-full max-900:pb-[72px]`}
         id="conteudo"
       >
-   
-
         <div className="mx-auto max-w-container px-16 pb-16 pt-10 max-1050:px-6 max-1050:py-8 max-760:px-5 max-760:pb-12 max-760:pt-6">
           <CatalogFilters
             filters={catalog.filters}
@@ -280,6 +280,8 @@ export function PractitionerCatalog({ user, onLogout }: PractitionerCatalogProps
           </section>
         </div>
       </main>
+
+      <MobileBottomNav items={navItems} user={user} onOpenAccount={nav.openMobile} />
 
       {selected != null && (
         <CourtDetailDrawer key={selected} courtId={selected} onClose={closeDetail} />

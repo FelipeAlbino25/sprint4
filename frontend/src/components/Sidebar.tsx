@@ -1,7 +1,23 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import Avatar from 'boring-avatars'
 import { perfilLabel, type UserSession } from '../lib/auth'
 import { BrandMark } from './BrandMark'
+
+const MOBILE_QUERY = '(max-width: 900px)'
+
+function subscribeToViewport(onChange: () => void) {
+  const query = window.matchMedia(MOBILE_QUERY)
+  query.addEventListener('change', onChange)
+  return () => query.removeEventListener('change', onChange)
+}
+
+function useIsMobile() {
+  return useSyncExternalStore(
+    subscribeToViewport,
+    () => window.matchMedia(MOBILE_QUERY).matches,
+    () => false,
+  )
+}
 
 type IconProps = { className?: string }
 
@@ -93,6 +109,83 @@ export type SidebarItem = {
   onClick?: () => void
 }
 
+const avatarColors = ['#1d5d00', '#246d00', '#f3e08f', '#9cf973', '#70621f']
+
+export function MobileBottomNav({
+  items,
+  user,
+  onOpenAccount,
+}: {
+  items: SidebarItem[]
+  user: UserSession
+  onOpenAccount: () => void
+}) {
+  return (
+    <nav
+      aria-label="Navegação principal"
+      className="fixed inset-x-0 bottom-0 z-[4] hidden border-t border-surface-high bg-surface-lowest pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(13,26,7,0.06)] max-900:block"
+    >
+      <ul className="m-0 flex list-none items-stretch gap-1 p-1.5">
+        {items.map((item) => {
+          const temBadge = typeof item.badge === 'number' && item.badge > 0
+          return (
+            <li key={item.href} className="min-w-0 flex-1">
+              <a
+                href={item.href}
+                onClick={(event) => {
+                  if (item.onClick) {
+                    event.preventDefault()
+                    item.onClick()
+                  }
+                }}
+                aria-current={item.current ? 'page' : undefined}
+                aria-label={
+                  temBadge
+                    ? `${item.label}, ${item.badgeLabel ?? `${item.badge}`}`
+                    : undefined
+                }
+                className={`flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-semibold transition ${
+                  item.current
+                    ? 'bg-primary/10 text-primary'
+                    : 'text-on-surface-variant hover:bg-surface-low hover:text-primary'
+                }`}
+              >
+                <span className="relative grid h-6 w-6 place-items-center">
+                  <span className="grid h-5 w-5 place-items-center" aria-hidden="true">
+                    {item.icon}
+                  </span>
+                  {temBadge && (
+                    <span
+                      className="absolute -right-2 -top-1.5 grid min-w-[16px] place-items-center rounded-full bg-secondary-container px-1 text-[10px] font-bold leading-4 text-on-secondary-container"
+                      aria-hidden="true"
+                    >
+                      {item.badge! > 99 ? '99+' : item.badge}
+                    </span>
+                  )}
+                </span>
+                <span className="w-full truncate text-center">{item.label}</span>
+              </a>
+            </li>
+          )
+        })}
+        <li className="flex-none">
+          <button
+            type="button"
+            onClick={onOpenAccount}
+            aria-label="Abrir menu da conta"
+            className="flex min-h-[52px] w-[68px] flex-col items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-on-surface-variant transition hover:bg-surface-low hover:text-primary"
+          >
+            <span className="grid h-6 w-6 place-items-center" aria-hidden="true">
+              <Avatar name={user.nome} size={24} variant="beam" colors={avatarColors} />
+            </span>
+            <span className="truncate">Conta</span>
+          </button>
+        </li>
+      </ul>
+    </nav>
+  )
+}
+
 type SidebarProps = {
   user: UserSession
   subtitle: string
@@ -115,15 +208,48 @@ export function Sidebar({
   onLogout,
 }: SidebarProps) {
   const compact = collapsed && !mobileOpen
+  const isMobile = useIsMobile()
+  const drawerOpen = isMobile && mobileOpen
+  const asideRef = useRef<HTMLElement>(null)
+  const closeButtonRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    if (!mobileOpen) return
+    if (!drawerOpen) return
+    const previouslyFocused = document.activeElement as HTMLElement | null
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    closeButtonRef.current?.focus()
+    return () => {
+      document.body.style.overflow = previousOverflow
+      previouslyFocused?.focus()
+    }
+  }, [drawerOpen])
+
+  useEffect(() => {
+    if (!drawerOpen) return
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onCloseMobile()
+      if (event.key === 'Escape') {
+        onCloseMobile()
+        return
+      }
+      if (event.key !== 'Tab' || !asideRef.current) return
+      const focusable = asideRef.current.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )
+      if (!focusable.length) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
     }
     document.addEventListener('keydown', handleKey)
     return () => document.removeEventListener('keydown', handleKey)
-  }, [mobileOpen, onCloseMobile])
+  }, [drawerOpen, onCloseMobile])
 
   return (
     <>
@@ -135,7 +261,10 @@ export function Sidebar({
         />
       )}
       <aside
+        ref={asideRef}
         aria-label="Painel de navegação"
+        aria-hidden={isMobile && !mobileOpen ? true : undefined}
+        inert={isMobile && !mobileOpen}
         className={`fixed inset-y-0 left-0 z-[30] flex flex-col overflow-y-auto bg-primary-dark px-3 pb-4 pt-5 text-on-primary shadow-ambient transition-[width,transform] duration-200 max-900:w-[288px] max-900:max-w-[85vw] max-900:shadow-modal ${
           compact ? 'w-[84px]' : 'w-[260px]'
         } ${mobileOpen ? 'max-900:translate-x-0' : 'max-900:-translate-x-full'}`}
@@ -172,6 +301,7 @@ export function Sidebar({
             <ChevronIcon direction={collapsed ? 'right' : 'left'} className="h-5 w-5" />
           </button>
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={onCloseMobile}
             aria-label="Fechar menu de navegação"
@@ -224,7 +354,7 @@ export function Sidebar({
                 name={user.nome}
                 size={40}
                 variant="beam"
-                colors={['#1d5d00', '#246d00', '#f3e08f', '#9cf973', '#70621f']}
+                colors={avatarColors}
               />
             </span>
             {!compact && (

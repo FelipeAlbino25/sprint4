@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import type { UserSession } from '../lib/auth'
 import { request } from '../lib/api'
 import type { Court, Reservation, ReservationActionResponse } from '../types/models'
@@ -9,6 +9,7 @@ import { Input } from '../components/Input'
 import { Select } from '../components/Select'
 import { Textarea } from '../components/Textarea'
 import { CalendarIcon } from '../components/Sidebar'
+import { useModalBehavior } from '../hooks/useModalBehavior'
 
 type OwnerReservationsProps = {
   user: UserSession
@@ -34,12 +35,129 @@ const statusBadgeClass: Record<string, string> = {
   CANCELADA: 'bg-error-container text-on-error-container',
 }
 
+function StatusBadge({ status }: { status: string }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ${
+        statusBadgeClass[status] ?? 'bg-surface-container-high text-on-surface-variant'
+      }`}
+    >
+      <i className="h-1.5 w-1.5 rounded-full bg-current" />
+      {statusLabels[status] ?? status}
+    </span>
+  )
+}
+
+function SelectionCheckbox({
+  checked,
+  indeterminate = false,
+  onChange,
+  label,
+}: {
+  checked: boolean
+  indeterminate?: boolean
+  onChange: () => void
+  label: string
+}) {
+  const ref = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = indeterminate
+  }, [indeterminate])
+
+  return (
+    <label className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center">
+      <input
+        ref={ref}
+        type="checkbox"
+        checked={checked}
+        onChange={onChange}
+        aria-label={label}
+        className="h-5 w-5 cursor-pointer accent-primary"
+      />
+    </label>
+  )
+}
+
+type IconProps = { className?: string }
+
+function RefreshIcon({ className = 'h-4 w-4' }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true" focusable="false">
+      <path d="M20 11a8 8 0 1 0-2.3 5.7" />
+      <path d="M20 4v7h-7" />
+    </svg>
+  )
+}
+
+function ClockIcon({ className = 'h-5 w-5' }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" className={className} aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </svg>
+  )
+}
+
+function CheckIcon({ className = 'h-5 w-5' }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true" focusable="false">
+      <path d="m4.5 12.5 5 5 10-11" />
+    </svg>
+  )
+}
+
+function AlertIcon({ className = 'h-5 w-5' }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" className={className} aria-hidden="true" focusable="false">
+      <path d="M12 4 2.8 20h18.4L12 4Z" />
+      <path d="M12 10v5" />
+      <path d="M12 17.8v.2" />
+    </svg>
+  )
+}
+
+function CloseIcon({ className = 'h-4 w-4' }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" className={className} aria-hidden="true" focusable="false">
+      <path d="m6 6 12 12M18 6 6 18" />
+    </svg>
+  )
+}
+
+function CancelIcon({ className = 'h-5 w-5' }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" className={className} aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="9" />
+      <path d="m5.6 5.6 12.8 12.8" />
+    </svg>
+  )
+}
+
+function DetailsIcon({ className = 'h-5 w-5' }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true" focusable="false">
+      <rect x="4" y="3" width="16" height="18" rx="2.5" />
+      <path d="M8.5 8h7M8.5 12h7M8.5 16h4" />
+    </svg>
+  )
+}
+
 const noticeKindClass = {
   success: 'border-primary/20 bg-primary/10 text-on-primary-container',
   error: 'border-error/20 bg-error-container text-on-error-container',
 }
 
+const transactionStatusLabels: Record<string, string> = {
+  APROVADO: 'Aprovado',
+  REEMBOLSADO: 'Reembolsado',
+  PENDENTE: 'Pendente',
+  RECUSADO: 'Recusado',
+  CANCELADO: 'Cancelado',
+}
+
 const readOnlyStatuses = new Set(['CONCLUIDA', 'CANCELADA', 'RECUSADA'])
+const PAGE_SIZE = 20
 const sectionClass = 'border-b border-surface-high py-5 last:border-b-0'
 const sectionTitleClass =
   'mb-3 mt-0 font-display text-[16px] font-semibold leading-[24px] text-tertiary'
@@ -48,8 +166,13 @@ const tdClass =
 const thClass =
   'h-11 px-4 text-[11px] font-bold uppercase tracking-[0.08em] text-on-surface-variant first:pl-6 last:pr-6 max-760:px-3'
 
+const currencyFormatter = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+})
+
 function formatCurrency(value: string | number): string {
-  return `R$ ${Number(value).toFixed(2).replace('.', ',')}`
+  return currencyFormatter.format(Number(value))
 }
 
 function formatDate(iso: string): string {
@@ -73,6 +196,14 @@ function formatDateTime(iso: string): string {
   })
 }
 
+function reservaPaga(reserva: Reservation): boolean {
+  return (
+    reserva.status === 'CONFIRMADA' ||
+    reserva.status === 'AGUARDANDO_CONFIRMACAO' ||
+    reserva.transacoes.some((transacao) => transacao.tipo === 'PAGAMENTO')
+  )
+}
+
 export function OwnerReservations({
   user,
   courts,
@@ -80,21 +211,55 @@ export function OwnerReservations({
 }: OwnerReservationsProps) {
   const [reservas, setReservas] = useState<Reservation[]>([])
   const [summary, setSummary] = useState({ total: 0, pendentes: 0, confirmadas: 0 })
+  const [summaryLoaded, setSummaryLoaded] = useState(false)
   const [quadraFilter, setQuadraFilter] = useState('TODAS')
   const [statusFilter, setStatusFilter] = useState('TODOS')
   const [dataInicio, setDataInicio] = useState('')
   const [dataFim, setDataFim] = useState('')
+  const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<{ text: string; kind: 'success' | 'error' } | null>(null)
 
   const [selectedDetails, setSelectedDetails] = useState<Reservation | null>(null)
   const [actionModal, setActionModal] = useState<{
-    kind: 'recusar' | 'cancelar'
-    reserva: Reservation
+    kind: 'confirmar' | 'recusar' | 'cancelar'
+    reservas: Reservation[]
   } | null>(null)
   const [justificativa, setJustificativa] = useState('')
   const [modalError, setModalError] = useState<string | null>(null)
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
+  const [bulkProgress, setBulkProgress] = useState<{
+    done: number
+    total: number
+    atual: number
+  } | null>(null)
+  const [bulkFailures, setBulkFailures] = useState<{
+    kind: 'confirmar' | 'recusar'
+    falhas: { reserva: Reservation; motivo: string }[]
+  } | null>(null)
+  const actionModalRef = useRef<HTMLElement>(null)
+  const detailsModalRef = useRef<HTMLElement>(null)
+  const justificativaRef = useRef<HTMLTextAreaElement>(null)
+  const noticeRef = useRef<HTMLDivElement>(null)
+  const draftsRef = useRef<Map<string, string>>(new Map())
+  const abortRef = useRef(false)
+
+  useModalBehavior(
+    actionModalRef,
+    actionModal !== null,
+    closeActionModal,
+    busy,
+    'button[type="submit"]',
+  )
+  useModalBehavior(detailsModalRef, selectedDetails !== null, () => setSelectedDetails(null))
+
+  useEffect(() => {
+    if (!notice) return
+    noticeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    noticeRef.current?.focus()
+  }, [notice])
 
   const hasActiveFilters =
     quadraFilter !== 'TODAS' || statusFilter !== 'TODOS' || dataInicio !== '' || dataFim !== ''
@@ -105,6 +270,7 @@ export function OwnerReservations({
       const pendentes = todas.filter((r) => r.status === 'AGUARDANDO_CONFIRMACAO').length
       const confirmadas = todas.filter((r) => r.status === 'CONFIRMADA').length
       setSummary({ total: todas.length, pendentes, confirmadas })
+      setSummaryLoaded(true)
       onPendingCountChange?.(pendentes)
     } catch {
       // resumo atualizado na consulta principal
@@ -113,6 +279,9 @@ export function OwnerReservations({
 
   const refresh = useCallback(async () => {
     setLoading(true)
+    setLoadError(null)
+    setSelectedIds(new Set())
+    setPage(1)
     try {
       const params = new URLSearchParams({ proprietarioId: String(user.id) })
       if (quadraFilter !== 'TODAS') params.set('quadraId', quadraFilter)
@@ -127,15 +296,15 @@ export function OwnerReservations({
         const pendentes = items.filter((r) => r.status === 'AGUARDANDO_CONFIRMACAO').length
         const confirmadas = items.filter((r) => r.status === 'CONFIRMADA').length
         setSummary({ total: items.length, pendentes, confirmadas })
+        setSummaryLoaded(true)
         onPendingCountChange?.(pendentes)
       } else {
         void loadSummary()
       }
     } catch (error) {
-      setNotice({
-        text: error instanceof Error ? error.message : 'Não foi possível carregar as reservas.',
-        kind: 'error',
-      })
+      setLoadError(
+        error instanceof Error ? error.message : 'Não foi possível carregar as reservas.',
+      )
     } finally {
       setLoading(false)
     }
@@ -162,46 +331,37 @@ export function OwnerReservations({
     setNotice(null)
   }
 
-  function openActionModal(kind: 'recusar' | 'cancelar', reserva: Reservation) {
-    setSelectedDetails(null)
-    setJustificativa('')
-    setModalError(null)
-    setActionModal({ kind, reserva })
+  function chaveDoLote(reservas: Reservation[]) {
+    return reservas
+      .map((reserva) => reserva.id)
+      .sort((a, b) => a - b)
+      .join(',')
   }
 
-  async function handleConfirm(reserva: Reservation) {
-    const praticanteNome = reserva.praticante?.nome ?? 'Praticante'
-    const ok = window.confirm(
-      `Confirmar a reserva de ${praticanteNome} em “${reserva.quadra.nome}” (${formatDate(reserva.inicio)} às ${formatTimeRange(reserva.inicio, reserva.fim)})?`,
-    )
-    if (!ok) return
+  function openActionModal(
+    kind: 'confirmar' | 'recusar' | 'cancelar',
+    reserva: Reservation | Reservation[],
+  ) {
+    const reservasAlvo = Array.isArray(reserva) ? reserva : [reserva]
+    setSelectedDetails(null)
+    setModalError(null)
+    setJustificativa(draftsRef.current.get(chaveDoLote(reservasAlvo)) ?? '')
+    setActionModal({ kind, reservas: reservasAlvo })
+  }
 
-    setBusy(true)
-    setNotice(null)
-    try {
-      const result = await request<ReservationActionResponse>(
-        `/api/reservas/${reserva.id}/confirmar`,
-        {
-          method: 'PATCH',
-          body: JSON.stringify({ proprietarioId: user.id }),
-        },
-      )
-      setNotice({
-        text: `${result.mensagem} Notificação registrada para o praticante.`,
-        kind: 'success',
-      })
-      if (selectedDetails?.id === reserva.id) {
-        setSelectedDetails(result.reserva)
-      }
-      await refresh()
-    } catch (error) {
-      setNotice({
-        text: error instanceof Error ? error.message : 'Não foi possível confirmar a reserva.',
-        kind: 'error',
-      })
-    } finally {
-      setBusy(false)
-    }
+  function closeActionModal() {
+    if (busy || !actionModal) return
+    const chave = chaveDoLote(actionModal.reservas)
+    if (justificativa.trim()) draftsRef.current.set(chave, justificativa)
+    setActionModal(null)
+  }
+
+  function endpointFor(kind: 'confirmar' | 'recusar' | 'cancelar', id: number) {
+    return kind === 'recusar'
+      ? `/api/reservas/${id}/recusar`
+      : kind === 'cancelar'
+        ? `/api/reservas/${id}/cancelar`
+        : `/api/reservas/${id}/confirmar`
   }
 
   async function handleSubmitAction(event: FormEvent<HTMLFormElement>) {
@@ -209,31 +369,93 @@ export function OwnerReservations({
     if (!actionModal) return
 
     const textoLimpo = justificativa.trim()
-    if (!textoLimpo) {
+    if (actionModal.kind !== 'confirmar' && !textoLimpo) {
       setModalError('Informe a justificativa obrigatória.')
+      justificativaRef.current?.focus()
       return
     }
+
+    const { kind, reservas: alvo } = actionModal
+    const body = JSON.stringify(
+      kind === 'confirmar'
+        ? { proprietarioId: user.id }
+        : { proprietarioId: user.id, justificativa: textoLimpo },
+    )
 
     setBusy(true)
     setModalError(null)
     setNotice(null)
     try {
-      const endpoint =
-        actionModal.kind === 'recusar'
-          ? `/api/reservas/${actionModal.reserva.id}/recusar`
-          : `/api/reservas/${actionModal.reserva.id}/cancelar`
+      if (alvo.length === 1) {
+        const result = await request<ReservationActionResponse>(endpointFor(kind, alvo[0].id), {
+          method: 'PATCH',
+          body,
+        })
 
-      const result = await request<ReservationActionResponse>(endpoint, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          proprietarioId: user.id,
-          justificativa: textoLimpo,
-        }),
-      })
+        draftsRef.current.delete(chaveDoLote(alvo))
+        setActionModal(null)
+        setJustificativa('')
+        setSelectedIds(new Set())
+        setNotice({
+          text:
+            kind === 'confirmar'
+              ? alvo[0].praticante
+                ? `${result.mensagem} Notificação registrada para o praticante.`
+                : `${result.mensagem} Esta reserva não tem praticante vinculado; nenhuma notificação foi enviada.`
+              : result.mensagem,
+          kind: 'success',
+        })
+        await refresh()
+        return
+      }
 
+      const falhas: { reserva: Reservation; motivo: string }[] = []
+      let sucessos = 0
+      abortRef.current = false
+      for (let i = 0; i < alvo.length; i++) {
+        if (abortRef.current) break
+        setBulkProgress({ done: i, total: alvo.length, atual: alvo[i].id })
+        try {
+          await request(endpointFor(kind, alvo[i].id), { method: 'PATCH', body })
+          sucessos += 1
+        } catch (error) {
+          falhas.push({
+            reserva: alvo[i],
+            motivo: error instanceof Error ? error.message : 'Erro ao processar a reserva.',
+          })
+        }
+      }
+      const interrompido = abortRef.current
+      abortRef.current = false
+
+      if (falhas.length === 0) draftsRef.current.delete(chaveDoLote(alvo))
       setActionModal(null)
       setJustificativa('')
-      setNotice({ text: result.mensagem, kind: 'success' })
+      setSelectedIds(new Set())
+      setBulkFailures(falhas.length > 0 && kind !== 'cancelar' ? { kind, falhas } : null)
+      setNotice(
+        falhas.length === 0 && !interrompido
+          ? {
+              text: `${sucessos} ${
+                sucessos === 1
+                  ? kind === 'confirmar'
+                    ? 'reserva confirmada'
+                    : 'reserva recusada'
+                  : kind === 'confirmar'
+                    ? 'reservas confirmadas'
+                    : 'reservas recusadas'
+              } com sucesso.`,
+              kind: 'success',
+            }
+          : {
+              text: `${sucessos} de ${alvo.length} concluídas. ${
+                interrompido
+                  ? 'Processamento interrompido.'
+                  : `${falhas.length} falharam - veja os detalhes abaixo.`
+              }`,
+              kind: 'error',
+            },
+      )
       await refresh()
     } catch (error) {
       setModalError(
@@ -241,21 +463,107 @@ export function OwnerReservations({
       )
     } finally {
       setBusy(false)
+      setBulkProgress(null)
     }
   }
 
-  const modalReservaPaga =
-    actionModal !== null &&
-    (actionModal.reserva.status === 'CONFIRMADA' ||
-      actionModal.reserva.status === 'AGUARDANDO_CONFIRMACAO' ||
-      actionModal.reserva.transacoes.some((t) => t.tipo === 'PAGAMENTO'))
+  const modalReservaPaga = actionModal !== null && actionModal.reservas.some(reservaPaga)
+
+  const modalSingular = actionModal?.reservas.length === 1 ? actionModal.reservas[0] : null
+  const modalTotal =
+    actionModal?.reservas.reduce((total, reserva) => total + Number(reserva.valorTotal), 0) ?? 0
+
+  const rows = reservas.map((reserva) => ({
+    reserva,
+    podeConfirmar: reserva.status === 'AGUARDANDO_CONFIRMACAO',
+    podeRecusar: reserva.status === 'AGUARDANDO_CONFIRMACAO',
+    podeCancelar:
+      reserva.status === 'CONFIRMADA' || reserva.status === 'AGUARDANDO_PAGAMENTO',
+  }))
+
+  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
+  const paginaAtual = Math.min(page, totalPages)
+  const pageRows = rows.slice((paginaAtual - 1) * PAGE_SIZE, paginaAtual * PAGE_SIZE)
+
+  const pendingReservas = reservas.filter(
+    (reserva) => reserva.status === 'AGUARDANDO_CONFIRMACAO',
+  )
+  const selectedReservas = pendingReservas.filter((reserva) => selectedIds.has(reserva.id))
+  const allPendingSelected =
+    pendingReservas.length > 0 && selectedReservas.length === pendingReservas.length
+  const somePendingSelected = selectedReservas.length > 0 && !allPendingSelected
+  const showSelection = pendingReservas.length > 0
+
+  function toggleSelection(id: number) {
+    setSelectedIds((atual) => {
+      const proximo = new Set(atual)
+      if (proximo.has(id)) proximo.delete(id)
+      else proximo.add(id)
+      return proximo
+    })
+  }
+
+  function toggleAllPending() {
+    setSelectedIds((atual) => {
+      const proximo = new Set(atual)
+      if (allPendingSelected) pendingReservas.forEach((reserva) => proximo.delete(reserva.id))
+      else pendingReservas.forEach((reserva) => proximo.add(reserva.id))
+      return proximo
+    })
+  }
+
+  const loadingContent = (
+    <span className="text-[14px] text-on-surface-variant">Carregando reservas…</span>
+  )
+
+  const emptyContent = (
+    <>
+      <span className="mx-auto mb-2 grid h-12 w-12 place-items-center rounded-full bg-primary/10 text-primary">
+        <CalendarIcon className="h-6 w-6" />
+      </span>
+      <strong className="block text-[15px] font-semibold text-on-surface">
+        {hasActiveFilters
+          ? 'Nenhuma reserva encontrada para os filtros informados'
+          : 'Nenhuma reserva registrada nas suas quadras'}
+      </strong>
+      <span className="mt-1 block text-[13px] text-on-surface-variant">
+        {hasActiveFilters
+          ? 'Tente ajustar quadra, status ou período selecionado.'
+          : 'Quando praticantes reservarem horários, elas aparecerão aqui.'}
+      </span>
+      {hasActiveFilters && (
+        <Button size="sm" className="mx-auto mt-4" onClick={clearFilters}>
+          Limpar filtros
+        </Button>
+      )}
+    </>
+  )
+
+  const errorContent = (
+    <>
+      <span className="mx-auto mb-2 grid h-12 w-12 place-items-center rounded-full bg-error-container text-on-error-container">
+        <AlertIcon className="h-5 w-5" />
+      </span>
+      <strong className="block text-[15px] font-semibold text-on-surface">
+        Não foi possível carregar as reservas
+      </strong>
+      <span className="mt-1 block text-[13px] text-on-surface-variant">{loadError}</span>
+      <Button size="sm" className="mx-auto mt-4" onClick={() => void refresh()}>
+        Tentar novamente
+      </Button>
+    </>
+  )
 
   return (
-    <div className="mx-auto max-w-container px-16 pb-16 pt-10 max-1050:px-6 max-1050:py-8 max-760:px-5 max-760:pb-12 max-760:pt-6">
+    <div
+      className={`mx-auto max-w-container px-16 pb-16 pt-10 max-1050:px-6 max-1050:py-8 max-760:px-5 max-760:pt-6 ${
+        selectedReservas.length > 0 ? 'max-760:pb-32' : 'max-760:pb-12'
+      }`}
+    >
       <div className="mb-8 flex items-end justify-between gap-6 max-760:items-start max-760:gap-4 max-500:block">
         <div>
           <div className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
-            Ocupação e agenda
+            Reservas das quadras
           </div>
           <h1 className="m-0 font-display text-headline-lg text-on-surface max-760:text-headline-lg-mobile">
             Gestão de reservas
@@ -267,41 +575,93 @@ export function OwnerReservations({
         </div>
         <Button
           variant="subtle"
-          onClick={() => void refresh()}
+          onClick={() => {
+            setNotice(null)
+            void refresh()
+          }}
           disabled={loading || busy}
           className="max-760:whitespace-nowrap max-500:mt-4"
         >
-          ↻ Atualizar lista
+          <RefreshIcon /> Atualizar lista
         </Button>
       </div>
 
       {notice && (
         <div
-          className={`mb-6 flex items-center gap-3 rounded-lg border px-4 py-3 text-[14px] font-medium shadow-ambient ${noticeKindClass[notice.kind]}`}
-          role="status"
+          ref={noticeRef}
+          tabIndex={-1}
+          className={`mb-6 flex items-center gap-3 rounded-lg border px-4 py-3 text-[14px] font-medium shadow-ambient outline-none ${noticeKindClass[notice.kind]}`}
+          role={notice.kind === 'error' ? 'alert' : 'status'}
         >
-          <span className="font-bold">{notice.kind === 'success' ? '✓' : '!'}</span>
+          {notice.kind === 'success' ? (
+            <CheckIcon className="h-4 w-4" />
+          ) : (
+            <AlertIcon className="h-4 w-4" />
+          )}
           <span>{notice.text}</span>
           <button
             type="button"
-            className="ml-auto rounded-full p-1 text-[18px] leading-none text-inherit opacity-70 transition hover:opacity-100"
+            className="ml-auto grid h-11 w-11 place-items-center rounded-full text-inherit opacity-70 transition hover:opacity-100"
             onClick={() => setNotice(null)}
             aria-label="Fechar aviso"
           >
-            ×
+            <CloseIcon className="h-5 w-5" />
           </button>
+        </div>
+      )}
+
+      {bulkFailures && bulkFailures.falhas.length > 0 && (
+        <div
+          className="mb-6 rounded-lg border border-error/20 bg-error-container px-4 py-3 text-[13px] text-on-error-container"
+          role="alert"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <strong>
+              Falha ao {bulkFailures.kind === 'confirmar' ? 'confirmar' : 'recusar'}{' '}
+              {bulkFailures.falhas.length}{' '}
+              {bulkFailures.falhas.length === 1 ? 'reserva' : 'reservas'}
+            </strong>
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                variant="danger"
+                onClick={() => {
+                  openActionModal(
+                    bulkFailures.kind,
+                    bulkFailures.falhas.map((falha) => falha.reserva),
+                  )
+                }}
+              >
+                Tentar novamente
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setBulkFailures(null)}>
+                Dispensar
+              </Button>
+            </div>
+          </div>
+          <ul className="m-0 mt-2 grid list-none gap-1 p-0">
+            {bulkFailures.falhas.map((falha) => (
+              <li key={falha.reserva.id}>
+                Reserva #{falha.reserva.id} - {falha.reserva.quadra.nome}: {falha.motivo}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
       <section
         className="mb-6 grid grid-cols-3 gap-4 max-760:gap-3 max-500:grid-cols-1"
         aria-label="Resumo das reservas"
+        aria-busy={!summaryLoaded}
       >
         <button
           type="button"
-          onClick={() => setStatusFilter('TODOS')}
-          title="Ver todas as reservas"
-          className="grid grid-cols-[48px_1fr_auto] items-center gap-4 rounded-lg border border-surface-high bg-surface-lowest p-5 text-left shadow-ambient transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lift max-1050:grid-cols-[44px_1fr] max-760:grid-cols-[40px_1fr] max-760:gap-3 max-760:p-4 max-500:grid-cols-[44px_1fr_auto]"
+          onClick={clearFilters}
+          title="Limpar todos os filtros"
+          aria-pressed={!hasActiveFilters}
+          className={`grid grid-cols-[48px_1fr_auto] items-center gap-4 rounded-lg border bg-surface-lowest p-5 text-left shadow-ambient transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lift max-1050:grid-cols-[44px_1fr] max-760:grid-cols-[40px_1fr] max-760:gap-3 max-760:p-4 max-500:grid-cols-[44px_1fr_auto] ${
+            hasActiveFilters ? 'border-surface-high' : 'border-primary ring-2 ring-primary/20'
+          }`}
         >
           <div className="grid h-12 w-12 place-items-center rounded-lg bg-primary/10 text-primary max-1050:h-11 max-1050:w-11 max-760:h-10 max-760:w-10 max-500:h-11 max-500:w-11">
             <CalendarIcon className="h-5 w-5" />
@@ -311,10 +671,10 @@ export function OwnerReservations({
               Total de reservas
             </span>
             <strong className="font-display text-headline-md text-on-surface max-760:text-[22px]">
-              {summary.total}
+              {summaryLoaded ? summary.total : '…'}
             </strong>
           </div>
-          <small className="self-end text-right text-[11px] font-medium text-outline max-1050:hidden max-500:block">
+          <small className="self-end text-right text-[11px] font-medium text-on-surface-variant max-1050:hidden max-500:block">
             em suas quadras
           </small>
         </button>
@@ -323,6 +683,7 @@ export function OwnerReservations({
           type="button"
           onClick={() => setStatusFilter('AGUARDANDO_CONFIRMACAO')}
           title="Filtrar reservas aguardando confirmação"
+          aria-pressed={statusFilter === 'AGUARDANDO_CONFIRMACAO'}
           className={`grid grid-cols-[48px_1fr_auto] items-center gap-4 rounded-lg border bg-surface-lowest p-5 text-left shadow-ambient transition hover:-translate-y-0.5 hover:border-secondary hover:shadow-lift max-1050:grid-cols-[44px_1fr] max-760:grid-cols-[40px_1fr] max-760:gap-3 max-760:p-4 max-500:grid-cols-[44px_1fr_auto] ${
             statusFilter === 'AGUARDANDO_CONFIRMACAO'
               ? 'border-secondary ring-2 ring-secondary/20'
@@ -330,17 +691,17 @@ export function OwnerReservations({
           }`}
         >
           <div className="grid h-12 w-12 place-items-center rounded-lg bg-secondary-container text-[20px] text-on-secondary-container max-1050:h-11 max-1050:w-11 max-760:h-10 max-760:w-10 max-760:text-[18px] max-500:h-11 max-500:w-11">
-            ◷
+            <ClockIcon className="h-5 w-5" />
           </div>
           <div className="grid gap-1">
             <span className="text-[13px] font-medium text-on-surface-variant max-760:text-[12px]">
               Aguardando confirmação
             </span>
             <strong className="font-display text-headline-md text-on-surface max-760:text-[22px]">
-              {summary.pendentes}
+              {summaryLoaded ? summary.pendentes : '…'}
             </strong>
           </div>
-          <small className="self-end text-right text-[11px] font-medium text-outline max-1050:hidden max-500:block">
+          <small className="self-end text-right text-[11px] font-medium text-on-surface-variant max-1050:hidden max-500:block">
             ação necessária
           </small>
         </button>
@@ -349,6 +710,7 @@ export function OwnerReservations({
           type="button"
           onClick={() => setStatusFilter('CONFIRMADA')}
           title="Filtrar reservas confirmadas"
+          aria-pressed={statusFilter === 'CONFIRMADA'}
           className={`grid grid-cols-[48px_1fr_auto] items-center gap-4 rounded-lg border bg-surface-lowest p-5 text-left shadow-ambient transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lift max-1050:grid-cols-[44px_1fr] max-760:grid-cols-[40px_1fr] max-760:gap-3 max-760:p-4 max-500:grid-cols-[44px_1fr_auto] ${
             statusFilter === 'CONFIRMADA'
               ? 'border-primary ring-2 ring-primary/20'
@@ -356,17 +718,17 @@ export function OwnerReservations({
           }`}
         >
           <div className="grid h-12 w-12 place-items-center rounded-lg bg-primary-container/40 text-[20px] text-on-primary-container max-1050:h-11 max-1050:w-11 max-760:h-10 max-760:w-10 max-760:text-[18px] max-500:h-11 max-500:w-11">
-            ✓
+            <CheckIcon className="h-5 w-5" />
           </div>
           <div className="grid gap-1">
             <span className="text-[13px] font-medium text-on-surface-variant max-760:text-[12px]">
               Confirmadas
             </span>
             <strong className="font-display text-headline-md text-on-surface max-760:text-[22px]">
-              {summary.confirmadas}
+              {summaryLoaded ? summary.confirmadas : '…'}
             </strong>
           </div>
-          <small className="self-end text-right text-[11px] font-medium text-outline max-1050:hidden max-500:block">
+          <small className="self-end text-right text-[11px] font-medium text-on-surface-variant max-1050:hidden max-500:block">
             horários garantidos
           </small>
         </button>
@@ -385,10 +747,47 @@ export function OwnerReservations({
           </div>
           {hasActiveFilters && (
             <Button variant="subtle" size="sm" onClick={clearFilters}>
-              ✕ Limpar filtros
+              <CloseIcon /> Limpar filtros
             </Button>
           )}
         </div>
+
+        <details className="border-t border-surface-high px-6 py-3 text-[13px] text-on-surface-variant max-760:px-5">
+          <summary className="cursor-pointer font-medium text-on-surface">
+            Ajuda: status das reservas e reembolsos
+          </summary>
+          <dl className="m-0 mt-2 grid gap-1.5">
+            <div>
+              <dt className="inline font-semibold text-on-surface">Aguardando confirmação:</dt>{' '}
+              <dd className="m-0 inline">
+                o praticante reservou e aguarda sua aprovação; recusar devolve o valor integral.
+              </dd>
+            </div>
+            <div>
+              <dt className="inline font-semibold text-on-surface">Aguardando pagamento:</dt>{' '}
+              <dd className="m-0 inline">
+                o horário está reservado, mas o pagamento ainda não foi confirmado; cancelar não
+                gera reembolso.
+              </dd>
+            </div>
+            <div>
+              <dt className="inline font-semibold text-on-surface">Confirmada:</dt>{' '}
+              <dd className="m-0 inline">
+                o horário está garantido; cancelar gera reembolso integral simulado.
+              </dd>
+            </div>
+            <div>
+              <dt className="inline font-semibold text-on-surface">Recusada / Cancelada:</dt>{' '}
+              <dd className="m-0 inline">
+                encerradas; apenas consulta. O horário volta a ficar disponível.
+              </dd>
+            </div>
+            <div>
+              <dt className="inline font-semibold text-on-surface">Concluída:</dt>{' '}
+              <dd className="m-0 inline">o horário já passou; apenas consulta.</dd>
+            </div>
+          </dl>
+        </details>
 
         <div className="flex flex-wrap items-center gap-3 border-y border-surface-high bg-surface-low px-6 py-4 max-760:px-5">
           <label className="flex items-center gap-2 text-[13px] font-medium text-on-surface-variant">
@@ -398,7 +797,10 @@ export function OwnerReservations({
               aria-label="Filtrar por quadra"
               className="w-auto min-w-[180px]"
               value={quadraFilter}
-              onChange={(event) => setQuadraFilter(event.target.value)}
+              onChange={(event) => {
+                setQuadraFilter(event.target.value)
+                setNotice(null)
+              }}
             >
               <option value="TODAS">Todas as quadras</option>
               {courts.map((court) => (
@@ -416,7 +818,10 @@ export function OwnerReservations({
               aria-label="Filtrar por status"
               className="w-auto min-w-[190px]"
               value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
+              onChange={(event) => {
+                setStatusFilter(event.target.value)
+                setNotice(null)
+              }}
             >
               <option value="TODOS">Todos os status</option>
               <option value="AGUARDANDO_CONFIRMACAO">Aguardando confirmação</option>
@@ -436,7 +841,13 @@ export function OwnerReservations({
               aria-label="Data inicial do período"
               className="w-auto"
               value={dataInicio}
-              onChange={(event) => setDataInicio(event.target.value)}
+              max={dataFim || undefined}
+              onChange={(event) => {
+                const value = event.target.value
+                setNotice(null)
+                setDataInicio(value)
+                if (dataFim && value > dataFim) setDataFim(value)
+              }}
             />
           </label>
 
@@ -448,180 +859,370 @@ export function OwnerReservations({
               aria-label="Data final do período"
               className="w-auto"
               value={dataFim}
-              onChange={(event) => setDataFim(event.target.value)}
+              min={dataInicio || undefined}
+              onChange={(event) => {
+                const value = event.target.value
+                setNotice(null)
+                setDataFim(value)
+                if (dataInicio && value < dataInicio) setDataInicio(value)
+              }}
             />
           </label>
         </div>
 
-        <div className="overflow-x-auto">
+        {selectedReservas.length > 0 && (
+          <div className="flex flex-wrap items-center gap-3 border-b border-surface-high bg-surface-lowest px-6 py-2 max-760:fixed max-760:inset-x-0 max-760:bottom-0 max-760:z-30 max-760:border-t max-760:border-surface-high max-760:px-4 max-760:pb-[max(0.5rem,env(safe-area-inset-bottom))] max-760:shadow-lift">
+            <span className="hidden max-760:block">
+              <SelectionCheckbox
+                checked={allPendingSelected}
+                indeterminate={somePendingSelected}
+                onChange={toggleAllPending}
+                label="Selecionar as reservas pendentes do filtro atual"
+              />
+            </span>
+            <span className="text-[13px] font-medium text-on-surface" aria-live="polite">
+              {selectedReservas.length}{' '}
+              {selectedReservas.length === 1 ? 'selecionada' : 'selecionadas'} de{' '}
+              {pendingReservas.length}{' '}
+              {pendingReservas.length === 1 ? 'pendente' : 'pendentes'}
+            </span>
+            <div className="ml-auto flex flex-wrap gap-2">
+              <Button
+                size="md"
+                disabled={busy || selectedReservas.length === 0}
+                onClick={() => openActionModal('confirmar', selectedReservas)}
+              >
+                Confirmar
+              </Button>
+              <Button
+                size="md"
+                variant="dangerSolid"
+                disabled={busy || selectedReservas.length === 0}
+                onClick={() => openActionModal('recusar', selectedReservas)}
+              >
+                Recusar
+              </Button>
+              <Button size="md" variant="subtle" onClick={() => setSelectedIds(new Set())}>
+                Limpar
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {loadError && rows.length > 0 && (
+          <div
+            className="flex flex-wrap items-center justify-between gap-3 border-b border-error/20 bg-error-container px-6 py-3 text-[13px] text-on-error-container max-760:px-4"
+            role="alert"
+          >
+            <span>Não foi possível atualizar a lista: {loadError}</span>
+            <Button size="sm" variant="danger" onClick={() => void refresh()}>
+              Tentar novamente
+            </Button>
+          </div>
+        )}
+
+        <div
+          className={`overflow-x-auto max-760:hidden ${loading ? 'opacity-60' : ''}`}
+          aria-busy={loading}
+        >
           <table className="w-full border-collapse text-left">
             <thead className="bg-surface-low">
               <tr>
-                <th className={thClass}>Quadra</th>
-                <th className={thClass}>Praticante</th>
-                <th className={thClass}>Data e horário</th>
-                <th className={thClass}>Valor</th>
-                <th className={thClass}>Status</th>
-                <th className={`${thClass} text-right`}>Ações</th>
+                {showSelection && (
+                  <th scope="col" className="w-12 pl-6 pr-0 max-760:px-3">
+                    <SelectionCheckbox
+                      checked={allPendingSelected}
+                      indeterminate={somePendingSelected}
+                      onChange={toggleAllPending}
+                      label="Selecionar as reservas pendentes do filtro atual"
+                    />
+                  </th>
+                )}
+                <th scope="col" className={thClass}>
+                  Quadra
+                </th>
+                <th scope="col" className={thClass}>
+                  Praticante
+                </th>
+                <th scope="col" className={thClass}>
+                  Data e horário
+                </th>
+                <th scope="col" className={thClass}>
+                  Valor
+                </th>
+                <th scope="col" className={thClass}>
+                  Status
+                </th>
+                <th scope="col" className={`${thClass} text-right`}>
+                  Ações
+                </th>
               </tr>
             </thead>
             <tbody>
-              {loading ? (
+              {loading && rows.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={6}
-                    className="h-[200px] border-t border-surface-high px-6 py-6 text-center text-[14px] text-on-surface-variant"
+                    colSpan={showSelection ? 7 : 6}
+                    className="h-[200px] border-t border-surface-high px-6 py-6 text-center"
                   >
-                    Carregando reservas…
+                    {loadingContent}
                   </td>
                 </tr>
-              ) : reservas.length === 0 ? (
+              ) : loadError && rows.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="h-[200px] border-t border-surface-high px-6 py-6 text-center">
-                    <span className="mx-auto mb-2 grid h-12 w-12 place-items-center rounded-full bg-primary/10 text-primary">
-                      <CalendarIcon className="h-6 w-6" />
-                    </span>
-                    <strong className="block text-[15px] font-semibold text-on-surface">
-                      {hasActiveFilters
-                        ? 'Nenhuma reserva encontrada para os filtros informados'
-                        : 'Nenhuma reserva registrada nas suas quadras'}
-                    </strong>
-                    <span className="mt-1 block text-[13px] text-on-surface-variant">
-                      {hasActiveFilters
-                        ? 'Tente ajustar quadra, status ou período selecionado.'
-                        : 'Quando praticantes reservarem horários, elas aparecerão aqui.'}
-                    </span>
-                    {hasActiveFilters && (
-                      <Button size="sm" className="mx-auto mt-4" onClick={clearFilters}>
-                        Limpar filtros
-                      </Button>
-                    )}
+                  <td
+                    colSpan={showSelection ? 7 : 6}
+                    className="h-[200px] border-t border-surface-high px-6 py-6 text-center"
+                  >
+                    {errorContent}
+                  </td>
+                </tr>
+              ) : rows.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={showSelection ? 7 : 6}
+                    className="h-[200px] border-t border-surface-high px-6 py-6 text-center"
+                  >
+                    {emptyContent}
                   </td>
                 </tr>
               ) : (
-                reservas.map((reserva) => {
-                  const podeConfirmar = reserva.status === 'AGUARDANDO_CONFIRMACAO'
-                  const podeRecusar = reserva.status === 'AGUARDANDO_CONFIRMACAO'
-                  const podeCancelar =
-                    reserva.status === 'CONFIRMADA' ||
-                    reserva.status === 'AGUARDANDO_PAGAMENTO'
-
-                  return (
-                    <tr key={reserva.id} className="transition hover:bg-surface-low">
+                pageRows.map(({ reserva, podeConfirmar, podeRecusar, podeCancelar }) => (
+                  <tr key={reserva.id} className="transition hover:bg-surface-low">
+                    {showSelection && (
                       <td className={tdClass}>
-                        <div className="flex min-w-[210px] items-center gap-3">
-                          <div className="grid h-10 w-10 flex-none place-items-center rounded-lg bg-primary/10 text-primary">
-                            <CalendarIcon className="h-5 w-5" />
-                          </div>
-                          <div className="grid gap-0.5">
-                            <strong className="text-[14px] font-semibold text-on-surface">
-                              {reserva.quadra.nome}
-                            </strong>
-                            <span className="text-[12px] text-on-surface-variant">
-                              Confirmação{' '}
-                              {reserva.quadra.modoConfirmacao === 'MANUAL'
-                                ? 'manual'
-                                : 'automática'}
-                            </span>
-                          </div>
-                        </div>
+                        {podeConfirmar ? (
+                          <SelectionCheckbox
+                            checked={selectedIds.has(reserva.id)}
+                            onChange={() => toggleSelection(reserva.id)}
+                            label={`Selecionar reserva #${reserva.id}`}
+                          />
+                        ) : null}
                       </td>
-                      <td className={tdClass}>
+                    )}
+                    <td className={tdClass}>
+                      <div className="flex min-w-[210px] items-center gap-3">
+                        <div className="grid h-10 w-10 flex-none place-items-center rounded-lg bg-primary/10 text-primary">
+                          <CalendarIcon className="h-5 w-5" />
+                        </div>
                         <div className="grid gap-0.5">
                           <strong className="text-[14px] font-semibold text-on-surface">
-                            {reserva.praticante?.nome ?? 'Praticante não informado'}
+                            {reserva.quadra.nome}
                           </strong>
                           <span className="text-[12px] text-on-surface-variant">
-                            {reserva.praticante ? `@${reserva.praticante.nomeUsuario}` : '—'}
+                            Confirmação{' '}
+                            {reserva.quadra.modoConfirmacao === 'MANUAL'
+                              ? 'manual'
+                              : 'automática'}
                           </span>
                         </div>
-                      </td>
-                      <td className={tdClass}>
-                        <div className="grid gap-0.5 whitespace-nowrap">
-                          <strong className="text-[14px] font-semibold text-on-surface">
-                            {formatDate(reserva.inicio)}
-                          </strong>
-                          <span className="text-[12px] text-on-surface-variant">
-                            {formatTimeRange(reserva.inicio, reserva.fim)}
-                          </span>
-                        </div>
-                      </td>
-                      <td className={tdClass}>
-                        <strong className="whitespace-nowrap text-[14px] font-semibold text-on-surface">
-                          {formatCurrency(reserva.valorTotal)}
+                      </div>
+                    </td>
+                    <td className={tdClass}>
+                      <div className="grid gap-0.5">
+                        <strong className="text-[14px] font-semibold text-on-surface">
+                          {reserva.praticante?.nome ?? 'Praticante não informado'}
                         </strong>
-                      </td>
-                      <td className={tdClass}>
-                        <span
-                          className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                            statusBadgeClass[reserva.status] ??
-                            'bg-surface-container-high text-on-surface-variant'
-                          }`}
-                        >
-                          <i className="h-1.5 w-1.5 rounded-full bg-current" />
-                          {statusLabels[reserva.status] ?? reserva.status}
+                        <span className="text-[12px] text-on-surface-variant">
+                          {reserva.praticante ? `@${reserva.praticante.nomeUsuario}` : '—'}
                         </span>
-                      </td>
-                      <td className={tdClass}>
-                        <div className="flex justify-end gap-1">
-                          {podeConfirmar && (
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => void handleConfirm(reserva)}
-                              aria-label={`Confirmar reserva #${reserva.id}`}
-                              title="Confirmar reserva"
-                              className="grid h-9 w-9 place-items-center rounded-lg border border-transparent bg-transparent text-[16px] font-bold text-primary transition hover:border-primary/25 hover:bg-primary/10"
-                            >
-                              ✓
-                            </button>
-                          )}
-                          {podeRecusar && (
-                            <IconButton
-                              label={`Recusar reserva #${reserva.id}`}
-                              title="Recusar reserva (com reembolso integral)"
-                              variant="danger"
-                              size="xs"
-                              disabled={busy}
-                              onClick={() => openActionModal('recusar', reserva)}
-                            >
-                              ✕
-                            </IconButton>
-                          )}
-                          {podeCancelar && (
-                            <IconButton
-                              label={`Cancelar reserva #${reserva.id}`}
-                              title="Cancelar reserva ativa"
-                              variant="danger"
-                              size="xs"
-                              disabled={busy}
-                              onClick={() => openActionModal('cancelar', reserva)}
-                            >
-                              ⊘
-                            </IconButton>
-                          )}
-                          <IconButton
-                            label={`Ver detalhes da reserva #${reserva.id}`}
-                            title="Ver detalhes, histórico e notificações"
-                            variant="ghost"
-                            size="xs"
-                            onClick={() => setSelectedDetails(reserva)}
+                      </div>
+                    </td>
+                    <td className={tdClass}>
+                      <div className="grid gap-0.5 whitespace-nowrap">
+                        <strong className="text-[14px] font-semibold text-on-surface">
+                          {formatDate(reserva.inicio)}
+                        </strong>
+                        <span className="text-[12px] text-on-surface-variant">
+                          {formatTimeRange(reserva.inicio, reserva.fim)}
+                        </span>
+                      </div>
+                    </td>
+                    <td className={tdClass}>
+                      <strong className="whitespace-nowrap text-[14px] font-semibold text-on-surface">
+                        {formatCurrency(reserva.valorTotal)}
+                      </strong>
+                    </td>
+                    <td className={tdClass}>
+                      <StatusBadge status={reserva.status} />
+                    </td>
+                    <td className={tdClass}>
+                      <div className="flex justify-end gap-1">
+                        {podeConfirmar && (
+                          <Button
+                            size="sm"
+                            variant="text"
+                            className="px-2.5"
+                            disabled={busy}
+                            onClick={() => openActionModal('confirmar', reserva)}
                           >
-                            ≡
-                          </IconButton>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })
+                            <CheckIcon className="h-4 w-4" /> Confirmar
+                          </Button>
+                        )}
+                        {podeRecusar && (
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            className="px-2.5"
+                            disabled={busy}
+                            onClick={() => openActionModal('recusar', reserva)}
+                          >
+                            <CloseIcon /> Recusar
+                          </Button>
+                        )}
+                        {podeCancelar && (
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            className="px-2.5"
+                            disabled={busy}
+                            onClick={() => openActionModal('cancelar', reserva)}
+                          >
+                            <CancelIcon className="h-4 w-4" /> Cancelar
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="px-2.5"
+                          onClick={() => setSelectedDetails(reserva)}
+                        >
+                          <DetailsIcon className="h-4 w-4" /> Detalhes
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
         </div>
 
-        <footer className="flex min-h-[52px] items-center gap-1 border-t border-surface-high px-6 text-[12px] font-medium text-on-surface-variant max-760:px-5">
-          Exibindo <strong className="text-on-surface">{reservas.length}</strong> de{' '}
-          <strong className="text-on-surface">{summary.total}</strong> reservas
+        <ul
+          className={`m-0 hidden list-none p-0 max-760:block ${loading ? 'opacity-60' : ''}`}
+          aria-busy={loading}
+        >
+          {loading && rows.length === 0 ? (
+            <li className="grid h-[160px] place-items-center px-6 py-6 text-center">
+              {loadingContent}
+            </li>
+          ) : loadError && rows.length === 0 ? (
+            <li className="border-t border-surface-high px-6 py-10 text-center">{errorContent}</li>
+          ) : rows.length === 0 ? (
+            <li className="border-t border-surface-high px-6 py-10 text-center">{emptyContent}</li>
+          ) : (
+            pageRows.map(({ reserva, podeConfirmar, podeRecusar, podeCancelar }) => (
+              <li
+                key={reserva.id}
+                className="grid gap-3 border-t border-surface-high px-4 py-4 first:border-t-0"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    {podeConfirmar && (
+                      <SelectionCheckbox
+                        checked={selectedIds.has(reserva.id)}
+                        onChange={() => toggleSelection(reserva.id)}
+                        label={`Selecionar reserva #${reserva.id}`}
+                      />
+                    )}
+                    <div className="grid h-10 w-10 flex-none place-items-center rounded-lg bg-primary/10 text-primary">
+                      <CalendarIcon className="h-5 w-5" />
+                    </div>
+                    <div className="grid min-w-0 gap-0.5">
+                      <strong className="truncate text-[14px] font-semibold text-on-surface">
+                        {reserva.quadra.nome}
+                      </strong>
+                      <span className="truncate text-[12px] text-on-surface-variant">
+                        {reserva.praticante?.nome ?? 'Praticante não informado'}
+                        {reserva.praticante ? ` · @${reserva.praticante.nomeUsuario}` : ''}
+                      </span>
+                    </div>
+                  </div>
+                  <StatusBadge status={reserva.status} />
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[13px] text-on-surface-variant">
+                    {formatDate(reserva.inicio)} · {formatTimeRange(reserva.inicio, reserva.fim)}
+                  </span>
+                  <strong className="whitespace-nowrap text-[14px] font-semibold text-on-surface">
+                    {formatCurrency(reserva.valorTotal)}
+                  </strong>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {podeConfirmar && (
+                    <Button
+                      size="md"
+                      className="flex-1"
+                      disabled={busy}
+                      onClick={() => openActionModal('confirmar', reserva)}
+                    >
+                      Confirmar
+                    </Button>
+                  )}
+                  {podeRecusar && (
+                    <Button
+                      size="md"
+                      variant="dangerSolid"
+                      className="flex-1"
+                      disabled={busy}
+                      onClick={() => openActionModal('recusar', reserva)}
+                    >
+                      Recusar
+                    </Button>
+                  )}
+                  {podeCancelar && (
+                    <Button
+                      size="md"
+                      variant="dangerSolid"
+                      className="flex-1"
+                      disabled={busy}
+                      onClick={() => openActionModal('cancelar', reserva)}
+                    >
+                      Cancelar
+                    </Button>
+                  )}
+                  <Button
+                    size="md"
+                    variant="subtle"
+                    className="flex-1"
+                    onClick={() => setSelectedDetails(reserva)}
+                  >
+                    Detalhes
+                  </Button>
+                </div>
+              </li>
+            ))
+          )}
+        </ul>
+
+        <footer className="flex min-h-[52px] flex-wrap items-center gap-2 border-t border-surface-high px-6 py-2 text-[12px] font-medium text-on-surface-variant max-760:px-5">
+          <span>
+            Exibindo <strong className="text-on-surface">{pageRows.length}</strong> de{' '}
+            <strong className="text-on-surface">{rows.length}</strong> reservas
+          </span>
+          {totalPages > 1 && (
+            <span className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="subtle"
+                disabled={paginaAtual === 1}
+                onClick={() => setPage(paginaAtual - 1)}
+              >
+                Anterior
+              </Button>
+              <span>
+                Página {paginaAtual} de {totalPages}
+              </span>
+              <Button
+                size="sm"
+                variant="subtle"
+                disabled={paginaAtual === totalPages}
+                onClick={() => setPage(paginaAtual + 1)}
+              >
+                Próxima
+              </Button>
+            </span>
+          )}
           <span className="ml-auto max-760:hidden">
             Gateway de pagamento e notificações operam em modo simulado
           </span>
@@ -632,153 +1233,312 @@ export function OwnerReservations({
         <div
           className="fixed inset-0 z-[40] flex items-center justify-center bg-inverse-surface/50 p-6 backdrop-blur-[2px] max-500:p-3"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !busy) setActionModal(null)
+            if (event.target === event.currentTarget) closeActionModal()
           }}
         >
           <section
+            ref={actionModalRef}
             className="flex max-h-[min(90vh,900px)] w-[min(640px,100%)] flex-col overflow-hidden rounded-xl bg-surface-lowest shadow-modal max-500:max-h-[94vh]"
             role="dialog"
             aria-modal="true"
+            aria-busy={busy}
             aria-labelledby="action-modal-title"
           >
             <header className="flex items-center justify-between border-b border-surface-high px-6 pb-4 pt-5 max-500:px-4">
               <div>
-                <div className="mb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-error">
+                <div
+                  className={`mb-1 text-[11px] font-bold uppercase tracking-[0.14em] ${
+                    actionModal.kind === 'confirmar' ? 'text-primary' : 'text-error'
+                  }`}
+                >
                   {actionModal.kind === 'recusar'
                     ? 'Recusa de reserva'
-                    : 'Cancelamento de reserva'}
+                    : actionModal.kind === 'cancelar'
+                      ? 'Cancelamento de reserva'
+                      : 'Confirmação de reserva'}
                 </div>
                 <h2 id="action-modal-title" className="m-0 font-display text-headline-md text-on-surface">
-                  {actionModal.kind === 'recusar'
-                    ? `Recusar reserva #${actionModal.reserva.id}`
-                    : `Cancelar reserva #${actionModal.reserva.id}`}
+                  {actionModal.reservas.length === 1
+                    ? `${
+                        actionModal.kind === 'recusar'
+                          ? 'Recusar'
+                          : actionModal.kind === 'cancelar'
+                            ? 'Cancelar'
+                            : 'Confirmar'
+                      } reserva #${actionModal.reservas[0].id}`
+                    : `${
+                        actionModal.kind === 'recusar' ? 'Recusar' : 'Confirmar'
+                      } ${actionModal.reservas.length} reservas`}
                 </h2>
               </div>
               <IconButton
                 label="Fechar"
                 variant="plain"
-                size="xs"
+                size="md"
                 disabled={busy}
-                onClick={() => setActionModal(null)}
+                onClick={closeActionModal}
               >
-                ×
+                <CloseIcon className="h-5 w-5" />
               </IconButton>
             </header>
 
             <form className="flex min-h-0 flex-col" onSubmit={(event) => void handleSubmitAction(event)}>
               <div className="overflow-y-auto px-6 pb-3 pt-1 max-500:px-4">
-                <div className={sectionClass}>
-                  <h3 className={sectionTitleClass}>Resumo da reserva</h3>
-                  <div className="grid grid-cols-2 gap-3 max-500:grid-cols-1">
-                    <div className="rounded-lg border border-surface-high bg-surface-low px-3.5 py-2.5">
-                      <span className="block text-[11px] font-bold uppercase tracking-[0.06em] text-outline">
-                        Quadra
-                      </span>
-                      <strong className="text-[14px] text-on-surface">
-                        {actionModal.reserva.quadra.nome}
-                      </strong>
-                    </div>
-                    <div className="rounded-lg border border-surface-high bg-surface-low px-3.5 py-2.5">
-                      <span className="block text-[11px] font-bold uppercase tracking-[0.06em] text-outline">
-                        Praticante
-                      </span>
-                      <strong className="text-[14px] text-on-surface">
-                        {actionModal.reserva.praticante?.nome ?? '—'}
-                      </strong>
-                    </div>
-                    <div className="rounded-lg border border-surface-high bg-surface-low px-3.5 py-2.5">
-                      <span className="block text-[11px] font-bold uppercase tracking-[0.06em] text-outline">
-                        Data e horário
-                      </span>
-                      <strong className="text-[14px] text-on-surface">
-                        {formatDate(actionModal.reserva.inicio)} ·{' '}
-                        {formatTimeRange(actionModal.reserva.inicio, actionModal.reserva.fim)}
-                      </strong>
-                    </div>
-                    <div className="rounded-lg border border-surface-high bg-surface-low px-3.5 py-2.5">
-                      <span className="block text-[11px] font-bold uppercase tracking-[0.06em] text-outline">
-                        Valor da reserva
-                      </span>
-                      <strong className="text-[14px] text-on-surface">
-                        {formatCurrency(actionModal.reserva.valorTotal)}
-                      </strong>
-                    </div>
+                {modalError && actionModal.kind === 'confirmar' && (
+                  <div
+                    className="mt-3 flex items-center gap-3 rounded-lg border border-error/20 bg-error-container px-4 py-3 text-[13px] font-medium text-on-error-container"
+                    role="alert"
+                  >
+                    <AlertIcon className="h-4 w-4" />
+                    <span>{modalError}</span>
                   </div>
-                </div>
-
+                )}
                 <div className={sectionClass}>
-                  <div className="rounded-lg border border-secondary/30 bg-secondary-container/60 px-4 py-3 text-[13px] leading-[20px] text-on-secondary-container">
-                    {modalReservaPaga ? (
-                      <>
-                        <strong>Reembolso integral automático (simulado):</strong> ao confirmar esta
-                        ação, o sistema registrará uma solicitação de reembolso integral de{' '}
-                        <strong>{formatCurrency(actionModal.reserva.valorTotal)}</strong> ao
-                        praticante, atualizará o histórico (RNG-7) e registrará uma notificação com
-                        a justificativa informada.
-                        {actionModal.kind === 'cancelar' &&
-                          ' O horário também será liberado imediatamente para novas reservas.'}
-                      </>
-                    ) : (
-                      <>
-                        <strong>Cancelamento sem cobrança:</strong> esta reserva ainda aguarda
-                        pagamento, portanto não há valor a reembolsar. O horário será liberado
-                        imediatamente e o praticante será notificado com a justificativa informada.
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                <div className={sectionClass}>
-                  {modalError && (
-                    <div
-                      className="mb-4 flex items-center gap-3 rounded-lg border border-error/20 bg-error-container px-4 py-3 text-[13px] font-medium text-on-error-container"
-                      role="alert"
-                    >
-                      <span className="font-bold">!</span>
-                      <span>{modalError}</span>
+                  <h3 className={sectionTitleClass}>
+                    {modalSingular ? 'Resumo da reserva' : 'Reservas selecionadas'}
+                  </h3>
+                  {modalSingular ? (
+                    <div className="grid grid-cols-2 gap-3 max-500:grid-cols-1">
+                      <div className="rounded-lg border border-surface-high bg-surface-low px-3.5 py-2.5">
+                        <span className="block text-[11px] font-bold uppercase tracking-[0.06em] text-on-surface-variant">
+                          Quadra
+                        </span>
+                        <strong className="text-[14px] text-on-surface">
+                          {modalSingular.quadra.nome}
+                        </strong>
+                      </div>
+                      <div className="rounded-lg border border-surface-high bg-surface-low px-3.5 py-2.5">
+                        <span className="block text-[11px] font-bold uppercase tracking-[0.06em] text-on-surface-variant">
+                          Praticante
+                        </span>
+                        <strong className="text-[14px] text-on-surface">
+                          {modalSingular.praticante?.nome ?? '—'}
+                        </strong>
+                      </div>
+                      <div className="rounded-lg border border-surface-high bg-surface-low px-3.5 py-2.5">
+                        <span className="block text-[11px] font-bold uppercase tracking-[0.06em] text-on-surface-variant">
+                          Data e horário
+                        </span>
+                        <strong className="text-[14px] text-on-surface">
+                          {formatDate(modalSingular.inicio)} ·{' '}
+                          {formatTimeRange(modalSingular.inicio, modalSingular.fim)}
+                        </strong>
+                      </div>
+                      <div className="rounded-lg border border-surface-high bg-surface-low px-3.5 py-2.5">
+                        <span className="block text-[11px] font-bold uppercase tracking-[0.06em] text-on-surface-variant">
+                          Valor da reserva
+                        </span>
+                        <strong className="text-[14px] text-on-surface">
+                          {formatCurrency(modalSingular.valorTotal)}
+                        </strong>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="grid gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-surface-high bg-surface-low px-3.5 py-2.5 text-[13px] text-on-surface-variant">
+                        <span>
+                          <strong className="text-on-surface">
+                            {actionModal.reservas.length}
+                          </strong>{' '}
+                          {actionModal.reservas.length === 1 ? 'reserva' : 'reservas'}
+                        </span>
+                        <span>
+                          Total{' '}
+                          <strong className="text-on-surface">{formatCurrency(modalTotal)}</strong>
+                        </span>
+                      </div>
+                      <ul className="m-0 grid max-h-[240px] list-none gap-1.5 overflow-y-auto p-0">
+                        {actionModal.reservas.map((reserva) => {
+                          const paga = reservaPaga(reserva)
+                          return (
+                            <li
+                              key={reserva.id}
+                              className="grid gap-1 rounded-lg border border-surface-high bg-surface-low px-3.5 py-2.5"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <strong className="text-[13px] font-semibold text-on-surface">
+                                  #{reserva.id} · {reserva.quadra.nome}
+                                </strong>
+                                <span className="text-[12px] text-on-surface-variant">
+                                  {formatDate(reserva.inicio)} ·{' '}
+                                  {formatTimeRange(reserva.inicio, reserva.fim)}
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-on-surface-variant">
+                                <span>
+                                  {reserva.praticante?.nome ?? 'Praticante não informado'}
+                                  {reserva.praticante
+                                    ? ` (@${reserva.praticante.nomeUsuario})`
+                                    : ''}
+                                </span>
+                                <span className="flex items-center gap-2">
+                                  <span
+                                    className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                                      paga
+                                        ? 'bg-primary/10 text-primary'
+                                        : 'bg-surface-container-high text-on-surface-variant'
+                                    }`}
+                                  >
+                                    {paga ? 'Pago' : 'Sem pagamento'}
+                                  </span>
+                                  <strong className="text-[13px] text-on-surface">
+                                    {formatCurrency(reserva.valorTotal)}
+                                  </strong>
+                                </span>
+                              </div>
+                            </li>
+                          )
+                        })}
+                      </ul>
                     </div>
                   )}
-                  <Field
-                    label="Justificativa"
-                    required
-                    hint="Campo obrigatório (PR.03 RN-3). Ficará registrado no histórico e será enviado na notificação ao praticante."
-                  >
-                    <Textarea
-                      required
-                      autoFocus
-                      rows={3}
-                      value={justificativa}
-                      onChange={(event) => {
-                        setJustificativa(event.target.value)
-                        if (modalError) setModalError(null)
-                      }}
-                      placeholder={
-                        actionModal.kind === 'recusar'
-                          ? 'Explique o motivo da recusa (ex.: evento interno ou manutenção excepcional).'
-                          : 'Explique o motivo do cancelamento (ex.: chuva forte ou reparo emergencial).'
-                      }
-                      disabled={busy}
-                    />
-                  </Field>
                 </div>
+
+                <div className={sectionClass}>
+                  {actionModal.kind === 'confirmar' ? (
+                    <div className="rounded-lg border border-primary/20 bg-primary/10 px-4 py-3 text-[13px] leading-[20px] text-on-primary-container">
+                      <strong>
+                        {modalSingular
+                          ? 'Reserva será confirmada:'
+                          : `${actionModal.reservas.length} reservas serão confirmadas:`}
+                      </strong>{' '}
+                      {modalSingular
+                        ? modalSingular.praticante
+                          ? 'o horário ficará garantido na agenda da quadra e o praticante receberá uma notificação com a confirmação.'
+                          : 'o horário ficará garantido na agenda da quadra.'
+                        : 'os horários ficarão garantidos na agenda e os praticantes vinculados receberão uma notificação com a confirmação.'}
+                    </div>
+                  ) : (
+                    <div className="rounded-lg border border-secondary/30 bg-secondary-container/60 px-4 py-3 text-[13px] leading-[20px] text-on-secondary-container">
+                      {modalReservaPaga ? (
+                        <>
+                          <strong>Reembolso integral automático (simulado):</strong> ao confirmar
+                          esta ação, o sistema registrará{' '}
+                          {modalSingular
+                            ? 'uma solicitação de reembolso integral de'
+                            : 'solicitações de reembolso integral que somam'}{' '}
+                          <strong>{formatCurrency(modalTotal)}</strong>{' '}
+                          {modalSingular ? 'ao praticante' : 'aos praticantes'}, atualizará o
+                          histórico e registrará{' '}
+                          {modalSingular ? 'uma notificação' : 'notificações'} com a justificativa
+                          informada.
+                          {actionModal.kind === 'cancelar' &&
+                            ' O horário também será liberado imediatamente para novas reservas.'}
+                        </>
+                      ) : (
+                        <>
+                          <strong>Cancelamento sem cobrança:</strong> esta reserva ainda aguarda
+                          pagamento, portanto não há valor a reembolsar. O horário será liberado
+                          imediatamente e o praticante será notificado com a justificativa
+                          informada.
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {actionModal.kind !== 'confirmar' && (
+                  <div className={sectionClass}>
+                    <Field
+                      label="Justificativa"
+                      required
+                      hint={
+                        modalSingular
+                          ? 'Campo obrigatório. Ficará registrado no histórico e será enviado na notificação ao praticante.'
+                          : 'Campo obrigatório. A mesma justificativa será registrada no histórico de cada reserva e enviada nas notificações.'
+                      }
+                    >
+                      <Textarea
+                        ref={justificativaRef}
+                        required
+                        autoFocus
+                        rows={3}
+                        value={justificativa}
+                        aria-invalid={modalError ? true : undefined}
+                        aria-describedby={modalError ? 'justificativa-erro' : undefined}
+                        onChange={(event) => {
+                          setJustificativa(event.target.value)
+                          if (modalError) setModalError(null)
+                        }}
+                        placeholder={
+                          actionModal.kind === 'recusar'
+                            ? 'Explique o motivo da recusa (ex.: evento interno ou manutenção excepcional).'
+                            : 'Explique o motivo do cancelamento (ex.: chuva forte ou reparo emergencial).'
+                        }
+                        disabled={busy}
+                      />
+                      {modalError && (
+                        <span
+                          id="justificativa-erro"
+                          role="alert"
+                          className="text-[12px] font-medium text-error"
+                        >
+                          {modalError}
+                        </span>
+                      )}
+                    </Field>
+                  </div>
+                )}
               </div>
 
               <footer className="flex items-center justify-between gap-3 border-t border-surface-high bg-surface-low px-6 py-4 max-500:px-4">
                 <span className="text-[12px] text-on-surface-variant">
-                  <b className="text-error">*</b> Campo obrigatório
+                  {busy && bulkProgress ? (
+                    <span role="status" aria-live="polite">
+                      Processando reserva #{bulkProgress.atual} (
+                      {Math.min(bulkProgress.done + 1, bulkProgress.total)} de{' '}
+                      {bulkProgress.total})…
+                    </span>
+                  ) : actionModal.kind === 'confirmar' ? (
+                    modalSingular ? (
+                      modalSingular.praticante ? (
+                        'O praticante será notificado.'
+                      ) : (
+                        'Sem praticante vinculado; nenhuma notificação será enviada.'
+                      )
+                    ) : (
+                      'Os praticantes vinculados serão notificados.'
+                    )
+                  ) : (
+                    <>
+                      <b className="text-error">*</b> Campo obrigatório
+                    </>
+                  )}
                 </span>
                 <div className="flex gap-2">
-                  <Button variant="subtle" disabled={busy} onClick={() => setActionModal(null)}>
+                  {busy && bulkProgress && (
+                    <Button
+                      variant="subtle"
+                      onClick={() => {
+                        abortRef.current = true
+                      }}
+                    >
+                      Parar
+                    </Button>
+                  )}
+                  <Button variant="subtle" disabled={busy} onClick={closeActionModal}>
                     Voltar
                   </Button>
-                  <Button type="submit" variant="dangerSolid" disabled={busy}>
+                  <Button
+                    type="submit"
+                    variant={actionModal.kind === 'confirmar' ? 'primary' : 'dangerSolid'}
+                    disabled={busy}
+                  >
                     {busy
-                      ? 'Processando…'
-                      : actionModal.kind === 'recusar'
-                        ? 'Confirmar recusa e reembolsar'
-                        : modalReservaPaga
-                          ? 'Confirmar cancelamento e reembolsar'
-                          : 'Confirmar cancelamento'}
+                      ? bulkProgress
+                        ? `Processando ${Math.min(bulkProgress.done + 1, bulkProgress.total)} de ${bulkProgress.total}…`
+                        : 'Processando…'
+                      : actionModal.kind === 'confirmar'
+                        ? modalSingular
+                          ? 'Confirmar reserva'
+                          : `Confirmar ${actionModal.reservas.length} reservas`
+                        : actionModal.kind === 'recusar'
+                          ? modalSingular
+                            ? 'Confirmar recusa e reembolsar'
+                            : `Recusar ${actionModal.reservas.length} reservas`
+                          : modalReservaPaga
+                            ? 'Confirmar cancelamento e reembolsar'
+                            : 'Confirmar cancelamento'}
                   </Button>
                 </div>
               </footer>
@@ -795,9 +1555,11 @@ export function OwnerReservations({
           }}
         >
           <section
+            ref={detailsModalRef}
             className="flex max-h-[min(90vh,900px)] w-[min(680px,100%)] flex-col overflow-hidden rounded-xl bg-surface-lowest shadow-modal max-500:max-h-[94vh]"
             role="dialog"
             aria-modal="true"
+            aria-busy={busy}
             aria-labelledby="details-modal-title"
           >
             <header className="flex items-center justify-between border-b border-surface-high px-6 pb-4 pt-5 max-500:px-4">
@@ -809,24 +1571,16 @@ export function OwnerReservations({
                   <h2 id="details-modal-title" className="m-0 font-display text-headline-md text-on-surface">
                     Reserva #{selectedDetails.id}
                   </h2>
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                      statusBadgeClass[selectedDetails.status] ??
-                      'bg-surface-container-high text-on-surface-variant'
-                    }`}
-                  >
-                    <i className="h-1.5 w-1.5 rounded-full bg-current" />
-                    {statusLabels[selectedDetails.status] ?? selectedDetails.status}
-                  </span>
+                  <StatusBadge status={selectedDetails.status} />
                 </div>
               </div>
               <IconButton
                 label="Fechar"
                 variant="plain"
-                size="xs"
+                size="md"
                 onClick={() => setSelectedDetails(null)}
               >
-                ×
+                <CloseIcon className="h-5 w-5" />
               </IconButton>
             </header>
 
@@ -838,7 +1592,7 @@ export function OwnerReservations({
                     <strong className="text-on-surface">
                       {statusLabels[selectedDetails.status]}
                     </strong>{' '}
-                    e permite apenas consulta de leitura (RNG-4).
+                    e permite apenas consulta de leitura.
                   </div>
                 </div>
               )}
@@ -847,7 +1601,7 @@ export function OwnerReservations({
                 <h3 className={sectionTitleClass}>Informações principais</h3>
                 <div className="grid grid-cols-2 gap-3 max-500:grid-cols-1">
                   <div className="rounded-lg border border-surface-high bg-surface-low px-3.5 py-2.5">
-                    <span className="block text-[11px] font-bold uppercase tracking-[0.06em] text-outline">
+                    <span className="block text-[11px] font-bold uppercase tracking-[0.06em] text-on-surface-variant">
                       Quadra
                     </span>
                     <strong className="text-[14px] text-on-surface">
@@ -855,7 +1609,7 @@ export function OwnerReservations({
                     </strong>
                   </div>
                   <div className="rounded-lg border border-surface-high bg-surface-low px-3.5 py-2.5">
-                    <span className="block text-[11px] font-bold uppercase tracking-[0.06em] text-outline">
+                    <span className="block text-[11px] font-bold uppercase tracking-[0.06em] text-on-surface-variant">
                       Praticante
                     </span>
                     <strong className="text-[14px] text-on-surface">
@@ -865,7 +1619,7 @@ export function OwnerReservations({
                     </strong>
                   </div>
                   <div className="rounded-lg border border-surface-high bg-surface-low px-3.5 py-2.5">
-                    <span className="block text-[11px] font-bold uppercase tracking-[0.06em] text-outline">
+                    <span className="block text-[11px] font-bold uppercase tracking-[0.06em] text-on-surface-variant">
                       Data e horário
                     </span>
                     <strong className="text-[14px] text-on-surface">
@@ -874,7 +1628,7 @@ export function OwnerReservations({
                     </strong>
                   </div>
                   <div className="rounded-lg border border-surface-high bg-surface-low px-3.5 py-2.5">
-                    <span className="block text-[11px] font-bold uppercase tracking-[0.06em] text-outline">
+                    <span className="block text-[11px] font-bold uppercase tracking-[0.06em] text-on-surface-variant">
                       Valor total
                     </span>
                     <strong className="text-[14px] text-on-surface">
@@ -895,7 +1649,7 @@ export function OwnerReservations({
               </div>
 
               <div className={sectionClass}>
-                <h3 className={sectionTitleClass}>Histórico de mudanças de status (RNG-7)</h3>
+                <h3 className={sectionTitleClass}>Histórico de mudanças de status</h3>
                 {selectedDetails.historicos.length === 0 ? (
                   <div className="rounded-lg border border-surface-high bg-surface-low p-3 text-[13px] text-on-surface-variant">
                     Nenhum evento de histórico registrado.
@@ -914,7 +1668,7 @@ export function OwnerReservations({
                               : ''}
                             {statusLabels[item.statusNovo] ?? item.statusNovo}
                           </strong>
-                          <span className="text-[12px] text-outline">
+                          <span className="text-[12px] text-on-surface-variant">
                             {formatDateTime(item.criadoEm)}
                           </span>
                         </div>
@@ -923,7 +1677,7 @@ export function OwnerReservations({
                             {item.observacao}
                           </p>
                         )}
-                        <small className="text-[12px] text-outline">
+                        <small className="text-[12px] text-on-surface-variant">
                           Responsável:{' '}
                           {item.usuarioResponsavel
                             ? `${item.usuarioResponsavel.nome} (@${item.usuarioResponsavel.nomeUsuario})`
@@ -953,16 +1707,23 @@ export function OwnerReservations({
                             {tx.tipo === 'REEMBOLSO' ? 'Reembolso integral' : 'Pagamento'} ·{' '}
                             {formatCurrency(tx.valor)}
                           </strong>
-                          <span className="text-[12px] text-outline">
+                          <span className="text-[12px] text-on-surface-variant">
                             {formatDateTime(tx.criadoEm)}
                           </span>
                         </div>
                         <small className="text-[12px] text-on-surface-variant">
-                          Status: <strong>{tx.status}</strong> · Código gateway:{' '}
-                          <code className="rounded bg-surface-container-high px-1.5 py-0.5 text-[11px] text-on-surface">
-                            {tx.gatewayTxId}
-                          </code>
+                          Status:{' '}
+                          <strong>{transactionStatusLabels[tx.status] ?? tx.status}</strong>
                         </small>
+                        <details className="text-[12px] text-on-surface-variant">
+                          <summary className="cursor-pointer">Detalhes técnicos</summary>
+                          <span className="mt-1 block">
+                            Código do gateway:{' '}
+                            <code className="rounded bg-surface-container-high px-1.5 py-0.5 text-[11px] text-on-surface">
+                              {tx.gatewayTxId}
+                            </code>
+                          </span>
+                        </details>
                       </li>
                     ))}
                   </ul>
@@ -970,7 +1731,7 @@ export function OwnerReservations({
               </div>
 
               <div className={sectionClass}>
-                <h3 className={sectionTitleClass}>Notificações registradas ao praticante (U.02)</h3>
+                <h3 className={sectionTitleClass}>Notificações registradas ao praticante</h3>
                 {selectedDetails.notificacoes.length === 0 ? (
                   <div className="rounded-lg border border-surface-high bg-surface-low p-3 text-[13px] text-on-surface-variant">
                     Nenhuma notificação disparada para esta reserva até o momento.
@@ -986,7 +1747,7 @@ export function OwnerReservations({
                           <strong className="text-[13px] font-semibold text-on-surface">
                             {notif.titulo}
                           </strong>
-                          <span className="text-[12px] text-outline">
+                          <span className="text-[12px] text-on-surface-variant">
                             {formatDateTime(notif.criadoEm)}
                           </span>
                         </div>
@@ -1006,19 +1767,19 @@ export function OwnerReservations({
                 {selectedDetails.status === 'AGUARDANDO_CONFIRMACAO' && (
                   <>
                     <Button
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => openActionModal('confirmar', selectedDetails)}
+                    >
+                      Confirmar reserva
+                    </Button>
+                    <Button
                       variant="dangerSolid"
                       size="sm"
                       disabled={busy}
                       onClick={() => openActionModal('recusar', selectedDetails)}
                     >
                       Recusar
-                    </Button>
-                    <Button
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => void handleConfirm(selectedDetails)}
-                    >
-                      Confirmar reserva
                     </Button>
                   </>
                 )}

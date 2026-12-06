@@ -8,4 +8,5 @@ quadraRoutes.get("/", QuadraController.listar);
 quadraRoutes.post("/", QuadraController.criar);
 quadraRoutes.put("/:id", QuadraController.editar);
 quadraRoutes.patch("/:id/inativar", QuadraController.inativar);
+quadraRoutes.patch("/:id/reativar", QuadraController.reativar);
 quadraRoutes.delete("/:id", QuadraController.excluir);

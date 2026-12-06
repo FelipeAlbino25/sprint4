@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { clearSession, loadSession, saveSession, type UserSession } from './lib/auth'
 import { LoginPage } from './pages/LoginPage'
-import { OwnerDashboard } from './pages/OwnerDashboard'
+import { OwnerPanel } from './pages/OwnerPanel'
 import { PractitionerCatalog } from './pages/PractitionerCatalog'
 import { ProfilePortal } from './pages/ProfilePortal'
 
@@ -24,7 +24,7 @@ function App() {
   if (user.perfil !== 'PROPRIETARIO')
     return <ProfilePortal user={user} onLogout={handleLogout} />
 
-  return <OwnerDashboard key={user.id} user={user} onLogout={handleLogout} />
+  return <OwnerPanel key={user.id} user={user} onLogout={handleLogout} />
 }
 
 export default App

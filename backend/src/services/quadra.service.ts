@@ -336,6 +336,15 @@ export class QuadraService {
     await this.auditoria.registrar("inativação de quadra", id);
     return item;
   }
+  async reativar(ownerId: number, id: number) {
+    const atual = await this.quadras.buscarDoProprietario(ownerId, id);
+    if (!atual)
+      throw Object.assign(new Error("Quadra não encontrada"), { status: 404 });
+    if (atual.status === "ATIVA") return atual;
+    const item = await this.quadras.atualizar(id, { status: "ATIVA" });
+    await this.auditoria.registrar("reativação de quadra", id);
+    return item;
+  }
   async excluir(ownerId: number, id: number) {
     if (!(await this.quadras.buscarDoProprietario(ownerId, id)))
       throw Object.assign(new Error("Quadra não encontrada"), { status: 404 });

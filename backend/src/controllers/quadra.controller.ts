@@ -79,6 +79,18 @@ export class QuadraController {
       next(e);
     }
   }
+  static async reativar(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(
+        await service.reativar(
+          Number(req.body.proprietarioId ?? req.query.proprietarioId ?? 1),
+          Number(req.params.id),
+        ),
+      );
+    } catch (e) {
+      next(e);
+    }
+  }
   static async excluir(req: Request, res: Response, next: NextFunction) {
     try {
       await service.excluir(
