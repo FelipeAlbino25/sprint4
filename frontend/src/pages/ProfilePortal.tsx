@@ -1,7 +1,7 @@
-import { perfilLabel, type UserSession } from '../lib/auth'
 import { HomeIcon, MobileBottomNav, Sidebar } from '../components/Sidebar'
 import { useSidebar } from '../hooks/useSidebar'
 import { AdminApprovals } from './AdminApprovals'
+import type { UserSession } from '../lib/auth'
 
 type ProfilePortalProps = {
   user: UserSession
@@ -16,7 +16,7 @@ const portalConfig = {
     title: 'Área do Administrador',
     description: 'Você está autenticado como Administrador do sistema.',
     notice:
-  'Utilize o painel abaixo para analisar os cadastros pendentes de aprovação.',
+      'Utilize o painel abaixo para analisar os cadastros pendentes de aprovação.',
   },
   PRATICANTE: {
     panelSubtitle: 'ÁREA DO PRATICANTE',
@@ -61,17 +61,6 @@ export function ProfilePortal({ user, onLogout }: ProfilePortalProps) {
               <p className="mt-2 text-body-md text-on-surface-variant max-760:max-w-[320px]">{config.description}</p>
             </div>
           </div>
-
-          <section className="overflow-hidden rounded-xl border border-surface-high bg-surface-lowest shadow-ambient">
-            <div className="grid gap-4 p-8 max-500:p-6">
-              <h2 className="m-0 font-display text-[20px] font-semibold leading-[28px] text-on-surface">Login realizado com sucesso</h2>
-              <p className="m-0 flex flex-wrap items-center gap-2 text-[14px] text-on-surface-variant">
-                Usuário: <strong className="text-on-surface">{user.nome}</strong> (<code className="rounded-full bg-primary/10 px-2.5 py-1 text-[12px] font-semibold text-on-primary-container">{user.nomeUsuario}</code>) · Perfil:{' '}
-                <strong className="rounded-full bg-secondary-container px-2.5 py-1 text-[12px] font-bold text-on-secondary-container">{perfilLabel[user.perfil]}</strong>
-              </p>
-              <div className="rounded-lg border border-surface-high bg-surface-low p-4 text-[13px] leading-[20px] text-on-surface-variant">{config.notice}</div>
-            </div>
-       </section>
 
           {user.perfil === 'ADMINISTRADOR' && (
             <AdminApprovals user={user} />

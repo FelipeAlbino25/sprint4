@@ -284,7 +284,7 @@ export function PractitionerCatalog({ user, onLogout }: PractitionerCatalogProps
       <MobileBottomNav items={navItems} user={user} onOpenAccount={nav.openMobile} />
 
       {selected != null && (
-        <CourtDetailDrawer key={selected} courtId={selected} onClose={closeDetail} />
+        <CourtDetailDrawer key={selected} courtId={selected} user={user} onClose={closeDetail} />
       )}
     </div>
   )

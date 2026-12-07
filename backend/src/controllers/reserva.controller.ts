@@ -19,6 +19,21 @@ function lerProprietarioId(req: Request): number {
 }
 
 export class ReservaController {
+  static async criar(req: Request, res: Response, next: NextFunction) {
+    try {
+      const resultado = await service.criar({
+        praticanteId: req.body?.praticanteId,
+        quadraId: req.body?.quadraId,
+        esporteId: req.body?.esporteId,
+        data: req.body?.data,
+        horarios: req.body?.horarios,
+      });
+      res.status(201).json(resultado);
+    } catch (e) {
+      next(e);
+    }
+  }
+
   static async listar(req: Request, res: Response, next: NextFunction) {
     try {
       const proprietarioId = lerProprietarioId(req);

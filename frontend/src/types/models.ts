@@ -47,6 +47,13 @@ export type CatalogResponse = {
   ordenacaoAplicada: string
 }
 
+export type CourtSlot = {
+  hora: string
+  disponivel: boolean
+  motivo: 'PASSADO' | 'OCUPADO' | 'BLOQUEIO_TEMPORARIO' | null
+  preco: number
+}
+
 export type CourtDetail = {
   id: number
   nome: string
@@ -61,7 +68,45 @@ export type CourtDetail = {
   fotos: Photo[]
   esportes: Sport[]
   avaliacoes: unknown[]
-  horarios: { hora: string; disponivel: boolean }[]
+  horarios: CourtSlot[]
+}
+
+export type CriarReservaPayload = {
+  praticanteId: number
+  quadraId: number
+  esporteId: number
+  data: string
+  horarios: string[]
+}
+
+export type ResumoNovaReserva = {
+  quadraId: number
+  quadraNome: string
+  esporteId: number
+  esporteNome: string
+  data: string
+  inicio: string
+  fim: string
+  horas: number
+  precoHora: number
+  valorTotal: number
+}
+
+export type ConflitoReservaDetalhes = {
+  horariosConflitantes: { inicio: string; fim: string; status: string }[]
+  alternativas: { inicio: string; horarios: string[] }[]
+}
+
+export type CriacaoReservaResponse = {
+  reserva: Reservation
+  resumo: ResumoNovaReserva
+  mensagem: string
+  notificacao: {
+    registrada: boolean
+    titulo: string
+    mensagem: string
+    envioExternoSimulado: boolean
+  } | null
 }
 
 export type ReservationUserSummary = {
@@ -107,6 +152,9 @@ export type Reservation = {
   valorTotal: string | number
   status: string
   justificativa: string | null
+  esporteId?: number | null
+  esporte?: Sport | null
+  expiraEm?: string | null
   criadoEm: string
   quadra: {
     id: number

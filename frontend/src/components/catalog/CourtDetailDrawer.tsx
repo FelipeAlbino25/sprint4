@@ -1,12 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { request } from '../../lib/api'
+import type { UserSession } from '../../lib/auth'
 import type { CourtDetail } from '../../types/models'
 import { Button } from '../Button'
 import { IconButton } from '../IconButton'
+import { BookingPanel } from './BookingPanel'
 
 type CourtDetailDrawerProps = {
   courtId: number | null
+  user: UserSession
   onClose: () => void
+}
+
+function dataInicialIso() {
+  const agora = new Date()
+  if (agora.getHours() >= 21) agora.setDate(agora.getDate() + 1)
+  return `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}-${String(agora.getDate()).padStart(2, '0')}`
 }
 
 const modoLabel: Record<string, string> = {
@@ -14,11 +23,12 @@ const modoLabel: Record<string, string> = {
   MANUAL: 'Confirmação manual',
 }
 
-export function CourtDetailDrawer({ courtId, onClose }: CourtDetailDrawerProps) {
+export function CourtDetailDrawer({ courtId, user, onClose }: CourtDetailDrawerProps) {
   const [detail, setDetail] = useState<CourtDetail | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [fotoAtiva, setFotoAtiva] = useState<string | null>(null)
+  const [data, setData] = useState(dataInicialIso)
   const [tentativa, setTentativa] = useState(0)
   const drawerRef = useRef<HTMLElement>(null)
 
@@ -32,7 +42,7 @@ export function CourtDetailDrawer({ courtId, onClose }: CourtDetailDrawerProps) 
   useEffect(() => {
     if (courtId == null) return
     let active = true
-    request<CourtDetail>(`/api/quadras/catalogo/${courtId}`)
+    request<CourtDetail>(`/api/quadras/catalogo/${courtId}?data=${data}`)
       .then((data) => {
         if (!active) return
         setDetail(data)
@@ -73,7 +83,7 @@ export function CourtDetailDrawer({ courtId, onClose }: CourtDetailDrawerProps) 
       document.removeEventListener('keydown', handleKey)
       document.body.style.overflow = ''
     }
-  }, [courtId, onClose, tentativa])
+  }, [courtId, data, onClose, tentativa])
 
   if (courtId == null) return null
 
@@ -112,7 +122,7 @@ export function CourtDetailDrawer({ courtId, onClose }: CourtDetailDrawerProps) 
           </IconButton>
         </header>
 
-        {loading && (
+        {loading && !detail && (
           <div className="grid gap-4 p-6">
             <span className="sr-only" role="status">
               Carregando detalhes da quadra…
@@ -214,29 +224,21 @@ export function CourtDetailDrawer({ courtId, onClose }: CourtDetailDrawerProps) 
               </dl>
             </section>
 
-            <section aria-label="Horários disponíveis" className="grid gap-2">
-              <h3 className="m-0 font-display text-[15px] font-semibold text-tertiary">
-                Horários de hoje
-              </h3>
-              <div className="grid grid-cols-4 gap-2 max-500:grid-cols-3">
-                {detail.horarios.map((horario) => (
-                  <span
-                    key={horario.hora}
-                    className={`rounded-lg border px-2 py-1.5 text-center text-[12px] font-semibold ${
-                      horario.disponivel
-                        ? 'border-primary/20 bg-primary/5 text-primary'
-                        : 'border-surface-high bg-surface-container text-on-surface-variant line-through'
-                    }`}
-                    title={horario.disponivel ? 'Disponível' : 'Ocupado'}
-                  >
-                    {horario.hora}
-                  </span>
-                ))}
-              </div>
-              <small className="text-[12px] text-on-surface-variant">
-                Grade padrão de 08:00 às 22:00, sujeita ao horário de funcionamento.
-              </small>
-            </section>
+            <BookingPanel
+              key={`${detail.id}-${data}`}
+              court={detail}
+              data={data}
+              onDataChange={(novaData) => {
+                if (novaData === data) return
+                setDetail(null)
+                setLoading(true)
+                setError(null)
+                setData(novaData)
+              }}
+              praticanteId={user.id}
+              onClose={onClose}
+              onReload={() => setTentativa((atual) => atual + 1)}
+            />
 
             <section aria-label="Avaliações" className="grid gap-2">
               <h3 className="m-0 font-display text-[15px] font-semibold text-tertiary">Avaliações</h3>

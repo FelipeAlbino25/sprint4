@@ -33,6 +33,7 @@ model Esporte {
   id Int @id @default(autoincrement())
   nome String @unique
   quadras QuadraEsporte[]
+  reservas Reserva[]
 }
 model QuadraEsporte {
   quadraId Int
@@ -59,7 +60,10 @@ model Reserva {
   valorTotal Decimal @default(0)
   status String @default("AGUARDANDO_PAGAMENTO")
   justificativa String?
+  esporteId Int?
+  expiraEm DateTime?
   quadra Quadra @relation(fields: [quadraId], references: [id], onDelete: Restrict)
+  esporte Esporte? @relation(fields: [esporteId], references: [id], onDelete: Restrict)
   praticante Usuario? @relation("ReservasPraticante", fields: [praticanteId], references: [id], onDelete: Restrict)
   historicos HistoricoReserva[]
   transacoes TransacaoFinanceira[]
@@ -69,6 +73,8 @@ model Reserva {
   @@index([quadraId, inicio, status])
   @@index([praticanteId])
   @@index([status])
+  @@index([esporteId])
+  @@index([status, expiraEm])
 }
 model HistoricoReserva {
   id Int @id @default(autoincrement())

@@ -46,7 +46,13 @@ export class QuadraRepository {
         esportes: { include: { esporte: true } },
         fotos: true,
         reservas: {
-          where: { status: { notIn: ["CANCELADA", "RECUSADA"] } },
+          where: {
+            status: { notIn: ["CANCELADA", "RECUSADA", "EXPIRADA"] },
+            NOT: {
+              status: "AGUARDANDO_PAGAMENTO",
+              expiraEm: { lt: new Date() },
+            },
+          },
           orderBy: { inicio: "asc" },
         },
       },

@@ -1,10 +1,12 @@
 import { AuditoriaRepository } from "../repositories/auditoria.repository.js";
 import { NotificacaoRepository } from "../repositories/notificacao.repository.js";
+import { QuadraRepository } from "../repositories/quadra.repository.js";
 import {
   ReservaRepository,
   type FiltroReserva,
 } from "../repositories/reserva.repository.js";
 import { TransacaoRepository } from "../repositories/transacao.repository.js";
+import { UsuarioRepository } from "../repositories/usuario.repository.js";
 import type {
   GatewayPagamento,
   ResultadoReembolso,
@@ -18,15 +20,68 @@ export const STATUS_RESERVA_VALIDOS = [
   "RECUSADA",
   "CANCELADA",
   "CONCLUIDA",
+  "EXPIRADA",
 ] as const;
 
-const STATUS_SOMENTE_LEITURA = new Set(["CONCLUIDA", "CANCELADA", "RECUSADA"]);
+export const TEMPO_BLOQUEIO_MINUTOS = 30;
+
+const HORA_INICIAL_GRADE = 8;
+const HORA_FINAL_GRADE = 22;
+
+const STATUS_SOMENTE_LEITURA = new Set([
+  "CONCLUIDA",
+  "CANCELADA",
+  "RECUSADA",
+  "EXPIRADA",
+]);
 
 export interface FiltroReservaInput {
   quadraId?: string | number;
   status?: string;
   dataInicio?: string;
   dataFim?: string;
+}
+
+export interface CriarReservaInput {
+  praticanteId?: number | string;
+  quadraId?: number | string;
+  esporteId?: number | string;
+  data?: string;
+  horarios?: unknown;
+}
+
+export interface ResumoNovaReserva {
+  quadraId: number;
+  quadraNome: string;
+  esporteId: number;
+  esporteNome: string;
+  data: string;
+  inicio: string;
+  fim: string;
+  horas: number;
+  precoHora: number;
+  valorTotal: number;
+}
+
+export interface DetalhesConflitoReserva {
+  horariosConflitantes: { inicio: string; fim: string; status: string }[];
+  alternativas: { inicio: string; horarios: string[] }[];
+}
+
+type ReservaDetalhada = Awaited<
+  ReturnType<ReservaRepository["buscarPorIdDoProprietario"]>
+>;
+
+export interface RespostaCriacaoReserva {
+  reserva: NonNullable<ReservaDetalhada>;
+  resumo: ResumoNovaReserva;
+  mensagem: string;
+  notificacao: {
+    registrada: boolean;
+    titulo: string;
+    mensagem: string;
+    envioExternoSimulado: boolean;
+  } | null;
 }
 
 export interface RespostaAcaoReserva {
@@ -76,9 +131,12 @@ export class ReservaService {
     private auditoria = new AuditoriaRepository(),
     private gatewayPagamento: GatewayPagamento,
     private servicoNotificacao: ServicoNotificacao,
+    private quadras = new QuadraRepository(),
+    private usuarios = new UsuarioRepository(),
   ) {}
 
   async listar(proprietarioId: number, filtrosInput: FiltroReservaInput = {}) {
+    await this.reservas.expirarVencidas();
     const filtros: FiltroReserva = {};
 
     if (
@@ -138,6 +196,154 @@ export class ReservaService {
       throw criarErro("Reserva não encontrada.", 404);
     }
     return reserva;
+  }
+
+  async criar(input: CriarReservaInput = {}): Promise<RespostaCriacaoReserva> {
+    const praticanteId = this.inteiroObrigatorio(input.praticanteId, "praticante");
+    const quadraId = this.inteiroObrigatorio(input.quadraId, "quadra");
+    const esporteId = this.inteiroObrigatorio(input.esporteId, "esporte");
+
+    const praticante = await this.usuarios.buscarPorId(praticanteId);
+    if (!praticante) {
+      throw criarErro("Praticante não encontrado.", 404);
+    }
+    if (!praticante.ativo) {
+      throw criarErro("Cadastro do praticante está inativo.", 403);
+    }
+    if (praticante.perfil !== "PRATICANTE") {
+      throw criarErro(
+        "Apenas praticantes podem realizar reservas avulsas.",
+        403,
+      );
+    }
+
+    const quadra = await this.quadras.buscarAtiva(quadraId);
+    if (!quadra) {
+      throw criarErro("Quadra não encontrada ou não está ativa.", 404);
+    }
+
+    const esporte = quadra.esportes.find(
+      (item) => item.esporteId === esporteId,
+    )?.esporte;
+    if (!esporte) {
+      throw criarErro(
+        "O esporte selecionado não é oferecido por esta quadra.",
+        400,
+      );
+    }
+
+    const dia = this.dataDaReserva(input.data);
+    const horarios = this.normalizarHorarios(input.horarios);
+    const inicio = this.montarHorario(dia, horarios[0]);
+    const fim = this.montarHorario(
+      dia,
+      this.formatarHora(
+        this.minutosDoHorario(horarios[horarios.length - 1]) + 60,
+      ),
+    );
+
+    if (inicio.getTime() < Date.now()) {
+      throw criarErro("Não é possível reservar horários no passado.", 400);
+    }
+
+    const horas = horarios.length;
+    const precoHora = Number(quadra.precoHora);
+    const valorTotal = Number((precoHora * horas).toFixed(2));
+    const expiraEm = new Date(Date.now() + TEMPO_BLOQUEIO_MINUTOS * 60_000);
+
+    const resultado = await this.reservas.criarComBloqueio(
+      {
+        quadraId,
+        praticanteId,
+        esporteId,
+        inicio,
+        fim,
+        valorTotal,
+        status: "AGUARDANDO_PAGAMENTO",
+        expiraEm,
+      },
+      inicio,
+      fim,
+    );
+
+    if (!resultado.reserva) {
+      const alternativas = await this.sugerirAlternativas(
+        quadraId,
+        dia,
+        horas,
+        inicio,
+      );
+      throw Object.assign(
+        new Error(
+          "Os horários selecionados não estão mais disponíveis. Escolha outro horário.",
+        ),
+        {
+          status: 409,
+          detalhes: {
+            horariosConflitantes: resultado.conflitos.map((conflito) => ({
+              inicio: conflito.inicio.toISOString(),
+              fim: conflito.fim.toISOString(),
+              status: conflito.status,
+            })),
+            alternativas,
+          } satisfies DetalhesConflitoReserva,
+        },
+      );
+    }
+
+    const reserva = resultado.reserva;
+    await this.reservas.salvarHistorico({
+      reservaId: reserva.id,
+      statusAnterior: null,
+      statusNovo: "AGUARDANDO_PAGAMENTO",
+      usuarioResponsavelId: praticanteId,
+      observacao: "Reserva avulsa criada pelo praticante.",
+    });
+
+    await this.auditoria.registrar("criação de reserva avulsa", quadraId, {
+      reservaId: reserva.id,
+      praticanteId,
+      esporteId,
+      inicio: inicio.toISOString(),
+      fim: fim.toISOString(),
+      valorTotal,
+      expiraEm: expiraEm.toISOString(),
+    });
+
+    const inicioTexto = horarios[0];
+    const fimTexto = this.formatarHora(
+      this.minutosDoHorario(horarios[horas - 1]) + 60,
+    );
+    const expiraTexto = this.formatarHora(
+      expiraEm.getHours() * 60 + expiraEm.getMinutes(),
+    );
+    const titulo = "Reserva criada";
+    const mensagemNotificacao = `Sua reserva na quadra ${quadra.nome} para ${this.formatarData(dia)} das ${inicioTexto} às ${fimTexto} aguarda pagamento até ${expiraTexto}.`;
+    const notificacao = await this.notificarPraticante(
+      praticanteId,
+      reserva.id,
+      quadraId,
+      titulo,
+      mensagemNotificacao,
+    );
+
+    return {
+      reserva,
+      resumo: {
+        quadraId,
+        quadraNome: quadra.nome,
+        esporteId,
+        esporteNome: esporte.nome,
+        data: this.formatarDataIso(dia),
+        inicio: inicioTexto,
+        fim: fimTexto,
+        horas,
+        precoHora,
+        valorTotal,
+      },
+      mensagem: `Reserva criada com sucesso. Aguardando pagamento até ${expiraTexto}.`,
+      notificacao,
+    };
   }
 
   async confirmar(
@@ -363,6 +569,161 @@ export class ReservaService {
       reembolso,
       notificacao,
     };
+  }
+
+  private inteiroObrigatorio(valor: unknown, campo: string): number {
+    const numero = Number(valor);
+    if (!Number.isInteger(numero) || numero <= 0) {
+      throw criarErro(`Informe um identificador de ${campo} válido.`, 400);
+    }
+    return numero;
+  }
+
+  private dataDaReserva(valor?: string): Date {
+    const limpo = typeof valor === "string" ? valor.trim() : "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(limpo)) {
+      throw criarErro("Data inválida; use o formato AAAA-MM-DD.", 400);
+    }
+    const [ano, mes, dia] = limpo.split("-").map(Number);
+    const resultado = new Date(ano, mes - 1, dia);
+    if (
+      resultado.getFullYear() !== ano ||
+      resultado.getMonth() !== mes - 1 ||
+      resultado.getDate() !== dia
+    ) {
+      throw criarErro("Data inválida.", 400);
+    }
+    return resultado;
+  }
+
+  private normalizarHorarios(valor: unknown): string[] {
+    if (!Array.isArray(valor) || valor.length === 0) {
+      throw criarErro("Selecione ao menos um horário.", 400);
+    }
+
+    const minutos = valor.map((horario) => {
+      if (
+        typeof horario !== "string" ||
+        !/^([01]\d|2[0-3]):[0-5]\d$/.test(horario)
+      ) {
+        throw criarErro("Horário inválido; use o formato HH:mm.", 400);
+      }
+      const total = this.minutosDoHorario(horario);
+      if (total % 60 !== 0) {
+        throw criarErro("Os horários devem ser de hora em hora.", 400);
+      }
+      if (
+        total < HORA_INICIAL_GRADE * 60 ||
+        total > (HORA_FINAL_GRADE - 1) * 60
+      ) {
+        throw criarErro(
+          `Horário fora da grade de funcionamento (${String(HORA_INICIAL_GRADE).padStart(2, "0")}:00 às ${HORA_FINAL_GRADE}:00).`,
+          400,
+        );
+      }
+      return total;
+    });
+
+    const unicos = [...new Set(minutos)].sort((a, b) => a - b);
+    if (unicos.length !== minutos.length) {
+      throw criarErro("Horários duplicados na seleção.", 400);
+    }
+    for (let indice = 1; indice < unicos.length; indice += 1) {
+      if (unicos[indice] !== unicos[indice - 1] + 60) {
+        throw criarErro("Selecione apenas horários consecutivos.", 400);
+      }
+    }
+
+    return unicos.map((total) => this.formatarHora(total));
+  }
+
+  private async sugerirAlternativas(
+    quadraId: number,
+    dia: Date,
+    horas: number,
+    referencia: Date,
+  ) {
+    const inicioDia = new Date(dia);
+    inicioDia.setHours(HORA_INICIAL_GRADE, 0, 0, 0);
+    const fimDia = new Date(dia);
+    fimDia.setHours(HORA_FINAL_GRADE, 0, 0, 0);
+
+    const bloqueios = await this.reservas.listarIntervalosBloqueados(
+      quadraId,
+      inicioDia,
+      fimDia,
+    );
+
+    const agora = new Date();
+    const referenciaMinutos =
+      referencia.getHours() * 60 + referencia.getMinutes();
+    const livres: number[] = [];
+
+    for (
+      let minuto = HORA_INICIAL_GRADE * 60;
+      minuto + horas * 60 <= HORA_FINAL_GRADE * 60;
+      minuto += 60
+    ) {
+      const slotInicio = new Date(
+        dia.getFullYear(),
+        dia.getMonth(),
+        dia.getDate(),
+        0,
+        minuto,
+      );
+      if (slotInicio.getTime() < agora.getTime()) continue;
+
+      const slotFim = new Date(slotInicio.getTime() + horas * 60_000);
+      const ocupado = bloqueios.some(
+        (bloqueio) =>
+          bloqueio.inicio.getTime() < slotFim.getTime() &&
+          bloqueio.fim.getTime() > slotInicio.getTime(),
+      );
+      if (!ocupado) livres.push(minuto);
+    }
+
+    return livres
+      .sort(
+        (a, b) =>
+          Math.abs(a - referenciaMinutos) - Math.abs(b - referenciaMinutos) ||
+          a - b,
+      )
+      .slice(0, 3)
+      .map((minuto) => ({
+        inicio: this.formatarHora(minuto),
+        horarios: Array.from({ length: horas }, (_, indice) =>
+          this.formatarHora(minuto + indice * 60),
+        ),
+      }));
+  }
+
+  private minutosDoHorario(horario: string): number {
+    const [horas, minutos] = horario.split(":").map(Number);
+    return horas * 60 + minutos;
+  }
+
+  private formatarHora(minutos: number): string {
+    const horas = Math.floor(minutos / 60) % 24;
+    const resto = minutos % 60;
+    return `${String(horas).padStart(2, "0")}:${String(resto).padStart(2, "0")}`;
+  }
+
+  private montarHorario(dia: Date, horario: string): Date {
+    return new Date(
+      dia.getFullYear(),
+      dia.getMonth(),
+      dia.getDate(),
+      0,
+      this.minutosDoHorario(horario),
+    );
+  }
+
+  private formatarData(dia: Date): string {
+    return dia.toLocaleDateString("pt-BR");
+  }
+
+  private formatarDataIso(dia: Date): string {
+    return `${dia.getFullYear()}-${String(dia.getMonth() + 1).padStart(2, "0")}-${String(dia.getDate()).padStart(2, "0")}`;
   }
 
   private validarJustificativa(justificativa?: string): string {

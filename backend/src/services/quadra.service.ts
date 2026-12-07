@@ -165,16 +165,36 @@ export class QuadraService {
     if (!quadra) throw erroDominio("Quadra não encontrada", 404);
 
     const dia = this.dataDoDia(data);
+    const agora = new Date();
+    const preco = Number(quadra.precoHora);
     const horarios = Array.from({ length: 14 }, (_, indice) => {
       const hora = indice + 8;
       const inicio = new Date(dia);
       inicio.setHours(hora, 0, 0, 0);
       const fim = new Date(dia);
       fim.setHours(hora + 1, 0, 0, 0);
-      const ocupado = quadra.reservas.some(
-        (reserva) => reserva.inicio < fim && reserva.fim > inicio,
-      );
-      return { hora: `${String(hora).padStart(2, "0")}:00`, disponivel: !ocupado };
+
+      let motivo: "PASSADO" | "OCUPADO" | "BLOQUEIO_TEMPORARIO" | null = null;
+      if (inicio.getTime() < agora.getTime()) {
+        motivo = "PASSADO";
+      } else {
+        const conflito = quadra.reservas.find(
+          (reserva) => reserva.inicio < fim && reserva.fim > inicio,
+        );
+        if (conflito) {
+          motivo =
+            conflito.status === "AGUARDANDO_PAGAMENTO"
+              ? "BLOQUEIO_TEMPORARIO"
+              : "OCUPADO";
+        }
+      }
+
+      return {
+        hora: `${String(hora).padStart(2, "0")}:00`,
+        disponivel: motivo === null,
+        motivo,
+        preco,
+      };
     });
 
     return {

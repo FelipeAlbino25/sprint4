@@ -334,7 +334,21 @@ async function main() {
         horaFim: 16,
         valorTotal: 70,
         status: "AGUARDANDO_PAGAMENTO",
+        expiraEm: new Date(Date.now() + 30 * 60 * 1000),
         observacao: "Horário bloqueado temporariamente aguardando pagamento.",
+      },
+      // 1 reserva EXPIRADA (bloqueio temporário vencido por falta de pagamento)
+      {
+        quadra: "Quadra do Parque",
+        praticanteId: lucas.id,
+        dia: 6,
+        horaInicio: 11,
+        horaFim: 12,
+        valorTotal: 80,
+        status: "EXPIRADA",
+        expiraEm: new Date(Date.now() - 60 * 60 * 1000),
+        observacao:
+          "Bloqueio temporário expirado automaticamente por falta de pagamento.",
       },
       // 3 reservas somente leitura (RNG-4): CONCLUIDA, CANCELADA e RECUSADA
       {
@@ -380,7 +394,8 @@ async function main() {
 
       const responsavelId =
         "responsavelId" in demo ? demo.responsavelId : demo.praticanteId;
-      const temPagamento = demo.status !== "AGUARDANDO_PAGAMENTO";
+      const temPagamento =
+        demo.status !== "AGUARDANDO_PAGAMENTO" && demo.status !== "EXPIRADA";
       const temReembolso =
         demo.status === "CANCELADA" || demo.status === "RECUSADA";
 
@@ -393,18 +408,21 @@ async function main() {
           valorTotal: demo.valorTotal,
           status: demo.status,
           ...(demo.justificativa ? { justificativa: demo.justificativa } : {}),
+          ...("expiraEm" in demo ? { expiraEm: demo.expiraEm } : {}),
           historicos: {
             create: {
               statusAnterior:
                 demo.status === "AGUARDANDO_PAGAMENTO"
                   ? null
-                  : demo.status === "CONCLUIDA"
-                    ? "CONFIRMADA"
-                    : demo.status === "RECUSADA"
-                      ? "AGUARDANDO_CONFIRMACAO"
-                      : demo.status === "CANCELADA"
-                        ? "CONFIRMADA"
-                        : "AGUARDANDO_PAGAMENTO",
+                  : demo.status === "EXPIRADA"
+                    ? "AGUARDANDO_PAGAMENTO"
+                    : demo.status === "CONCLUIDA"
+                      ? "CONFIRMADA"
+                      : demo.status === "RECUSADA"
+                        ? "AGUARDANDO_CONFIRMACAO"
+                        : demo.status === "CANCELADA"
+                          ? "CONFIRMADA"
+                          : "AGUARDANDO_PAGAMENTO",
               statusNovo: demo.status,
               usuarioResponsavelId: responsavelId ?? null,
               observacao: demo.observacao,
@@ -454,7 +472,7 @@ async function main() {
         },
       });
     }
-    console.log("10 reservas balanceadas criadas para demonstração.");
+    console.log("11 reservas balanceadas criadas para demonstração.");
   }
 
   console.log("Seed de demonstração concluído.");

@@ -24,6 +24,7 @@ const statusLabels: Record<string, string> = {
   RECUSADA: 'Recusada',
   CANCELADA: 'Cancelada',
   CONCLUIDA: 'Concluída',
+  EXPIRADA: 'Expirada',
 }
 
 const statusBadgeClass: Record<string, string> = {
@@ -33,6 +34,7 @@ const statusBadgeClass: Record<string, string> = {
   CONCLUIDA: 'bg-surface-container-high text-on-surface-variant',
   RECUSADA: 'bg-error-container text-on-error-container',
   CANCELADA: 'bg-error-container text-on-error-container',
+  EXPIRADA: 'bg-surface-container-high text-on-surface-variant',
 }
 
 function StatusBadge({ status }: { status: string }) {
@@ -830,6 +832,7 @@ export function OwnerReservations({
               <option value="CONCLUIDA">Concluída</option>
               <option value="RECUSADA">Recusada</option>
               <option value="CANCELADA">Cancelada</option>
+              <option value="EXPIRADA">Expirada</option>
             </Select>
           </label>
 

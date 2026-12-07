@@ -26,8 +26,11 @@ if (existsSync(path.join(frontendDist, "index.html"))) {
   });
 }
 app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-  const err = error as Error & { status?: number }; logger.error(err);
-  res.status(err.status ?? 500).json({ error: err.message ?? "Erro interno" });
+  const err = error as Error & { status?: number; detalhes?: unknown }; logger.error(err);
+  res.status(err.status ?? 500).json({
+    error: err.message ?? "Erro interno",
+    ...(err.detalhes != null ? { detalhes: err.detalhes } : {}),
+  });
 });
 const port = Number(process.env.PORT ?? 3000);
 app.listen(port, () => logger.info({ port }, "API iniciada"));
