@@ -102,6 +102,12 @@ export function LoginPage({ onLogin }: LoginPageProps) {
             />
           </Field>
 
+          <div className="flex justify-end">
+            <Button variant="text" size="sm" className="-my-1.5 px-2 text-[13px]" disabled={busy}>
+              Esqueci minha senha
+            </Button>
+          </div>
+
           <Button type="submit" size="lg" className="mt-1 w-full" disabled={busy}>
             {busy ? 'Entrando…' : 'Entrar'}
           </Button>
