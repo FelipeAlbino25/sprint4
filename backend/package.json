@@ -10,7 +10,7 @@
     "start": "node dist/server.js",
     "deploy": "prisma migrate deploy && npm run seed && node dist/server.js",
     "seed": "tsx prisma/seed.ts",
-    "db:reset": "prisma migrate reset --force && npm run seed"
+    "db:reset": "prisma migrate reset --force && prisma generate && npm run seed"
   },
   "keywords": [],
   "author": "",
