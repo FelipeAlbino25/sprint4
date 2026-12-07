@@ -27,6 +27,16 @@ const statusLabels: Record<string, string> = {
   EXPIRADA: 'Expirada',
 }
 
+const statusShortLabels: Record<string, string> = {
+  AGUARDANDO_PAGAMENTO: 'A pagar',
+  AGUARDANDO_CONFIRMACAO: 'A confirmar',
+  CONFIRMADA: 'Confirmada',
+  RECUSADA: 'Recusada',
+  CANCELADA: 'Cancelada',
+  CONCLUIDA: 'Concluída',
+  EXPIRADA: 'Expirada',
+}
+
 const statusBadgeClass: Record<string, string> = {
   AGUARDANDO_CONFIRMACAO: 'bg-secondary-container text-on-secondary-container',
   CONFIRMADA: 'bg-primary/10 text-primary',
@@ -37,15 +47,19 @@ const statusBadgeClass: Record<string, string> = {
   EXPIRADA: 'bg-surface-container-high text-on-surface-variant',
 }
 
-function StatusBadge({ status }: { status: string }) {
+function StatusBadge({ status, compact = false }: { status: string; compact?: boolean }) {
+  const fullLabel = statusLabels[status] ?? status
+  const displayLabel = compact ? (statusShortLabels[status] ?? fullLabel) : fullLabel
   return (
     <span
+      title={fullLabel}
+      aria-label={fullLabel}
       className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ${
         statusBadgeClass[status] ?? 'bg-surface-container-high text-on-surface-variant'
       }`}
     >
-      <i className="h-1.5 w-1.5 rounded-full bg-current" />
-      {statusLabels[status] ?? status}
+      <i className="h-1.5 w-1.5 flex-none rounded-full bg-current" />
+      {displayLabel}
     </span>
   )
 }
@@ -55,11 +69,13 @@ function SelectionCheckbox({
   indeterminate = false,
   onChange,
   label,
+  compact = false,
 }: {
   checked: boolean
   indeterminate?: boolean
   onChange: () => void
   label: string
+  compact?: boolean
 }) {
   const ref = useRef<HTMLInputElement>(null)
 
@@ -68,14 +84,18 @@ function SelectionCheckbox({
   }, [indeterminate])
 
   return (
-    <label className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center">
+    <label
+      className={`inline-flex cursor-pointer items-center justify-center rounded-md transition hover:bg-surface-container ${
+        compact ? 'h-8 w-8' : 'min-h-11 min-w-11'
+      }`}
+    >
       <input
         ref={ref}
         type="checkbox"
         checked={checked}
         onChange={onChange}
         aria-label={label}
-        className="h-5 w-5 cursor-pointer accent-primary"
+        className={`cursor-pointer accent-primary ${compact ? 'h-4 w-4' : 'h-5 w-5'}`}
       />
     </label>
   )
@@ -158,15 +178,17 @@ const transactionStatusLabels: Record<string, string> = {
   CANCELADO: 'Cancelado',
 }
 
-const readOnlyStatuses = new Set(['CONCLUIDA', 'CANCELADA', 'RECUSADA'])
+const readOnlyStatuses = new Set(['CONCLUIDA', 'CANCELADA', 'RECUSADA', 'EXPIRADA'])
 const PAGE_SIZE = 20
 const sectionClass = 'border-b border-surface-high py-5 last:border-b-0'
 const sectionTitleClass =
   'mb-3 mt-0 font-display text-[16px] font-semibold leading-[24px] text-tertiary'
 const tdClass =
-  'h-[72px] border-t border-surface-high px-4 text-[14px] text-on-surface-variant first:pl-6 last:pr-6 max-760:px-3'
+  'h-[68px] border-t border-surface-high px-3 text-[13px] text-on-surface-variant first:pl-5 last:pr-5'
 const thClass =
-  'h-11 px-4 text-[11px] font-bold uppercase tracking-[0.08em] text-on-surface-variant first:pl-6 last:pr-6 max-760:px-3'
+  'h-11 whitespace-nowrap px-3 text-[11px] font-bold uppercase tracking-[0.08em] text-on-surface-variant first:pl-5 last:pr-5'
+const selectThClass = 'h-11 w-10 py-2 pl-4 pr-1 text-center'
+const selectTdClass = 'h-[68px] w-10 border-t border-surface-high py-2 pl-4 pr-1 text-center'
 
 const currencyFormatter = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
@@ -558,8 +580,8 @@ export function OwnerReservations({
 
   return (
     <div
-      className={`mx-auto max-w-container px-16 pb-16 pt-10 max-1050:px-6 max-1050:py-8 max-760:px-5 max-760:pt-6 ${
-        selectedReservas.length > 0 ? 'max-760:pb-32' : 'max-760:pb-12'
+      className={`mx-auto max-w-container px-10 pb-16 pt-10 max-1050:px-6 max-1050:py-8 max-760:px-5 max-760:pt-6 ${
+        selectedReservas.length > 0 ? 'max-1050:pb-32' : 'max-760:pb-12'
       }`}
     >
       <div className="mb-8 flex items-end justify-between gap-6 max-760:items-start max-760:gap-4 max-500:block">
@@ -874,8 +896,8 @@ export function OwnerReservations({
         </div>
 
         {selectedReservas.length > 0 && (
-          <div className="flex flex-wrap items-center gap-3 border-b border-surface-high bg-surface-lowest px-6 py-2 max-760:fixed max-760:inset-x-0 max-760:bottom-0 max-760:z-30 max-760:border-t max-760:border-surface-high max-760:px-4 max-760:pb-[max(0.5rem,env(safe-area-inset-bottom))] max-760:shadow-lift">
-            <span className="hidden max-760:block">
+          <div className="flex flex-wrap items-center gap-3 border-b border-surface-high bg-surface-lowest px-6 py-2 max-1050:fixed max-1050:inset-x-0 max-1050:bottom-0 max-1050:z-30 max-1050:border-t max-1050:border-surface-high max-1050:px-4 max-1050:pb-[max(0.5rem,env(safe-area-inset-bottom))] max-1050:shadow-lift">
+            <span className="hidden max-1050:block">
               <SelectionCheckbox
                 checked={allPendingSelected}
                 indeterminate={somePendingSelected}
@@ -925,15 +947,16 @@ export function OwnerReservations({
         )}
 
         <div
-          className={`overflow-x-auto max-760:hidden ${loading ? 'opacity-60' : ''}`}
+          className={`overflow-x-auto max-1050:hidden ${loading ? 'opacity-60' : ''}`}
           aria-busy={loading}
         >
           <table className="w-full border-collapse text-left">
             <thead className="bg-surface-low">
               <tr>
                 {showSelection && (
-                  <th scope="col" className="w-12 pl-6 pr-0 max-760:px-3">
+                  <th scope="col" className={selectThClass}>
                     <SelectionCheckbox
+                      compact
                       checked={allPendingSelected}
                       indeterminate={somePendingSelected}
                       onChange={toggleAllPending}
@@ -993,9 +1016,10 @@ export function OwnerReservations({
                 pageRows.map(({ reserva, podeConfirmar, podeRecusar, podeCancelar }) => (
                   <tr key={reserva.id} className="transition hover:bg-surface-low">
                     {showSelection && (
-                      <td className={tdClass}>
+                      <td className={selectTdClass}>
                         {podeConfirmar ? (
                           <SelectionCheckbox
+                            compact
                             checked={selectedIds.has(reserva.id)}
                             onChange={() => toggleSelection(reserva.id)}
                             label={`Selecionar reserva #${reserva.id}`}
@@ -1003,16 +1027,19 @@ export function OwnerReservations({
                         ) : null}
                       </td>
                     )}
-                    <td className={tdClass}>
-                      <div className="flex min-w-[210px] items-center gap-3">
-                        <div className="grid h-10 w-10 flex-none place-items-center rounded-lg bg-primary/10 text-primary">
-                          <CalendarIcon className="h-5 w-5" />
+                    <td className={`${tdClass} max-w-[230px]`}>
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <div className="hidden h-9 w-9 flex-none place-items-center rounded-lg bg-primary/10 text-primary xl:grid">
+                          <CalendarIcon className="h-4 w-4" />
                         </div>
-                        <div className="grid gap-0.5">
-                          <strong className="text-[14px] font-semibold text-on-surface">
+                        <div className="grid min-w-0 gap-0.5">
+                          <strong
+                            title={reserva.quadra.nome}
+                            className="truncate text-[13px] font-semibold text-on-surface"
+                          >
                             {reserva.quadra.nome}
                           </strong>
-                          <span className="text-[12px] text-on-surface-variant">
+                          <span className="truncate text-[12px] text-on-surface-variant">
                             Confirmação{' '}
                             {reserva.quadra.modoConfirmacao === 'MANUAL'
                               ? 'manual'
@@ -1021,19 +1048,22 @@ export function OwnerReservations({
                         </div>
                       </div>
                     </td>
-                    <td className={tdClass}>
-                      <div className="grid gap-0.5">
-                        <strong className="text-[14px] font-semibold text-on-surface">
+                    <td className={`${tdClass} max-w-[165px]`}>
+                      <div className="grid min-w-0 gap-0.5">
+                        <strong
+                          title={reserva.praticante?.nome ?? 'Praticante não informado'}
+                          className="truncate text-[13px] font-semibold text-on-surface"
+                        >
                           {reserva.praticante?.nome ?? 'Praticante não informado'}
                         </strong>
-                        <span className="text-[12px] text-on-surface-variant">
+                        <span className="truncate text-[12px] text-on-surface-variant">
                           {reserva.praticante ? `@${reserva.praticante.nomeUsuario}` : '—'}
                         </span>
                       </div>
                     </td>
                     <td className={tdClass}>
                       <div className="grid gap-0.5 whitespace-nowrap">
-                        <strong className="text-[14px] font-semibold text-on-surface">
+                        <strong className="text-[13px] font-semibold text-on-surface">
                           {formatDate(reserva.inicio)}
                         </strong>
                         <span className="text-[12px] text-on-surface-variant">
@@ -1042,56 +1072,61 @@ export function OwnerReservations({
                       </div>
                     </td>
                     <td className={tdClass}>
-                      <strong className="whitespace-nowrap text-[14px] font-semibold text-on-surface">
+                      <strong className="whitespace-nowrap text-[13px] font-semibold text-on-surface">
                         {formatCurrency(reserva.valorTotal)}
                       </strong>
                     </td>
                     <td className={tdClass}>
-                      <StatusBadge status={reserva.status} />
+                      <StatusBadge status={reserva.status} compact />
                     </td>
                     <td className={tdClass}>
                       <div className="flex justify-end gap-1">
                         {podeConfirmar && (
-                          <Button
+                          <IconButton
+                            label={`Confirmar reserva #${reserva.id}`}
+                            title="Confirmar reserva"
+                            variant="ghost"
                             size="sm"
-                            variant="text"
-                            className="px-2.5"
+                            className="text-primary hover:border-primary/25 hover:bg-primary/10"
                             disabled={busy}
                             onClick={() => openActionModal('confirmar', reserva)}
                           >
-                            <CheckIcon className="h-4 w-4" /> Confirmar
-                          </Button>
+                            <CheckIcon className="h-4 w-4" />
+                          </IconButton>
                         )}
                         {podeRecusar && (
-                          <Button
-                            size="sm"
+                          <IconButton
+                            label={`Recusar reserva #${reserva.id}`}
+                            title="Recusar reserva (reembolso integral)"
                             variant="danger"
-                            className="px-2.5"
+                            size="sm"
                             disabled={busy}
                             onClick={() => openActionModal('recusar', reserva)}
                           >
-                            <CloseIcon /> Recusar
-                          </Button>
+                            <CloseIcon className="h-4 w-4" />
+                          </IconButton>
                         )}
                         {podeCancelar && (
-                          <Button
-                            size="sm"
+                          <IconButton
+                            label={`Cancelar reserva #${reserva.id}`}
+                            title="Cancelar reserva ativa"
                             variant="danger"
-                            className="px-2.5"
+                            size="sm"
                             disabled={busy}
                             onClick={() => openActionModal('cancelar', reserva)}
                           >
-                            <CancelIcon className="h-4 w-4" /> Cancelar
-                          </Button>
+                            <CancelIcon className="h-4 w-4" />
+                          </IconButton>
                         )}
-                        <Button
-                          size="sm"
+                        <IconButton
+                          label={`Detalhes da reserva #${reserva.id}`}
+                          title="Ver detalhes, histórico e notificações"
                           variant="ghost"
-                          className="px-2.5"
+                          size="sm"
                           onClick={() => setSelectedDetails(reserva)}
                         >
-                          <DetailsIcon className="h-4 w-4" /> Detalhes
-                        </Button>
+                          <DetailsIcon className="h-4 w-4" />
+                        </IconButton>
                       </div>
                     </td>
                   </tr>
@@ -1102,7 +1137,7 @@ export function OwnerReservations({
         </div>
 
         <ul
-          className={`m-0 hidden list-none p-0 max-760:block ${loading ? 'opacity-60' : ''}`}
+          className={`m-0 hidden list-none p-0 max-1050:block ${loading ? 'opacity-60' : ''}`}
           aria-busy={loading}
         >
           {loading && rows.length === 0 ? (
