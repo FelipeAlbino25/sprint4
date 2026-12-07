@@ -1,6 +1,7 @@
 import { perfilLabel, type UserSession } from '../lib/auth'
 import { HomeIcon, MobileBottomNav, Sidebar } from '../components/Sidebar'
 import { useSidebar } from '../hooks/useSidebar'
+import { AdminApprovals } from './AdminApprovals'
 
 type ProfilePortalProps = {
   user: UserSession
@@ -15,7 +16,7 @@ const portalConfig = {
     title: 'Área do Administrador',
     description: 'Você está autenticado como Administrador do sistema.',
     notice:
-      'As funcionalidades administrativas específicas (como aprovação de proprietários e moderação de cadastros) pertencem a outros requisitos funcionais ainda não implementados neste mock.',
+  'Utilize o painel abaixo para analisar os cadastros pendentes de aprovação.',
   },
   PRATICANTE: {
     panelSubtitle: 'ÁREA DO PRATICANTE',
@@ -70,7 +71,12 @@ export function ProfilePortal({ user, onLogout }: ProfilePortalProps) {
               </p>
               <div className="rounded-lg border border-surface-high bg-surface-low p-4 text-[13px] leading-[20px] text-on-surface-variant">{config.notice}</div>
             </div>
-          </section>
+       </section>
+
+          {user.perfil === 'ADMINISTRADOR' && (
+            <AdminApprovals user={user} />
+          )}
+
         </div>
       </main>
 

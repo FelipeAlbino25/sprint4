@@ -7,11 +7,16 @@ import { pinoHttp } from "pino-http";
 import { quadraRoutes } from "./routes/quadra.routes.js";
 import { authRoutes } from "./routes/auth.routes.js";
 import { reservaRoutes } from "./routes/reserva.routes.js";
-const logger = pino(); const app = express();
+import aprovacaoRoutes from "./routes/aprovacao.routes.js";
+const logger = pino({
+  redact: ["req.headers.authorization"],
+});
+const app = express();
 app.use(pinoHttp({ logger })); app.use(express.json());
 app.use("/api/auth", authRoutes);
 app.use("/api/quadras", quadraRoutes);
 app.use("/api/reservas", reservaRoutes);
+app.use("/api/aprovacoes", aprovacaoRoutes);
 const frontendDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../frontend/dist");
 if (existsSync(path.join(frontendDist, "index.html"))) {
   app.use(express.static(frontendDist));
